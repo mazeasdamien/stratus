@@ -3188,7 +3188,12 @@ function closeModal(value) {
   if (done) done(value);
 }
 
-function openModal({ title, detail = "", input = false, value = "", placeholder = "", ok = t("OK"), danger = false, alt = "", cancel = t("Cancel") }) {
+/**
+ * `cancelFirst` opens the dialog on its cancel button, for a question asked
+ * of a key press: Ctrl+Enter, and an Enter a moment later out of habit, must
+ * not answer it with yes.
+ */
+function openModal({ title, detail = "", input = false, value = "", placeholder = "", ok = t("OK"), danger = false, alt = "", cancel = t("Cancel"), cancelFirst = false }) {
   // A second dialog would orphan the first one's promise, so resolve it first.
   if (modalDone) closeModal(null);
   // A dialog about something the Worker refused carries its words as they came.
@@ -3211,7 +3216,7 @@ function openModal({ title, detail = "", input = false, value = "", placeholder 
     modalBack = document.activeElement;
     dlg.showModal();
   }
-  (input ? field : okBtn).focus();
+  (input ? field : cancelFirst ? $("#modalCancel") : okBtn).focus();
   return new Promise((resolve) => (modalDone = resolve));
 }
 
@@ -6949,6 +6954,7 @@ function startReply(all) {
     cc: cc.join(", "),
     subject: /^re\s*:/i.test(m.subject || "") ? m.subject : `Re: ${m.subject || ""}`,
     html: quotedHistory(m, current.body),
+    replyBuilt: true,
   });
 }
 
@@ -7472,6 +7478,7 @@ function resumeKept(d) {
     reply: d.reply_to || null,
     pid: d.pid || "",
     importance: d.importance,
+    reopen: true,
   });
   // Bcc is cleared by openCompose on purpose, so it is put back here rather
   // than by teaching that function to inherit blind recipients.
@@ -7594,16 +7601,6 @@ function keepDraft() {
   }
   // Nothing has changed since the last save, so there is nothing to repeat.
   if (draftClean) return Promise.resolve();
-  // A save already on its way holds the words as they were when it left.
-  // Returning it alone dropped everything typed since — close, reopen, type
-  // and close again inside one round trip and those words were gone. They
-  // go into the local copy now and into a second save once the first lands,
-  // as long as it is still the same message.
-  if (draftSaving) {
-    saveDraftLocal();
-    const session = draftSession;
-    return draftSaving.then(() => (draftSession === session ? keepDraft() : undefined));
-  }
 
   clearTimeout(draftTimer);
   saveDraftLocal();
@@ -7613,7 +7610,17 @@ function keepDraft() {
   const slot = draftSlot();
   draftClean = true;
 
-  draftSaving = saveDraftRemote(snap, files, session, slot)
+  // A save already on its way goes first: two at once would each replace the
+  // other's predecessor. This one follows it with the words read now. It
+  // used to read the composer again once the first had landed — by then
+  // closed, so it found nothing, saved nothing, and removed the local copy:
+  // a message closed while the one before it was still saving was lost.
+  const before = (draftSaving || Promise.resolve()).catch(() => {});
+  const run = before.then(() =>
+    // The first save may have named this same message's copy at Apple since.
+    saveDraftRemote(draftSession === session ? { ...snap, pid: draftPid } : snap, files, session, slot)
+  );
+  const saving = run
     .then((why) => {
       toast(why ? t("Draft kept in this browser only — {reason}", { reason: why }) : t("Draft saved"));
       // A failed save leaves the local copy as the only one, so it must not be
@@ -7629,9 +7636,11 @@ function keepDraft() {
       refreshAll();
     })
     .finally(() => {
-      draftSaving = null;
+      // Only the last in line clears it: one queued behind it is still to go.
+      if (draftSaving === saving) draftSaving = null;
     });
-  return draftSaving;
+  draftSaving = saving;
+  return saving;
 }
 
 $("#cDiscard").addEventListener("click", async () => {
@@ -7912,7 +7921,10 @@ function openCompose(opts = {}) {
   $("#cImp").value = String(Number(opts.importance) || 0);
   fuReset();
   $("#cImpWrap").classList.toggle("hi", Number(opts.importance) === 1);
-  $("#cBody").innerHTML = withSignature(cleanHtml(opts.html), sigFor(composeAddress(), !!replyTo));
+  // A message taken up again (`reopen`: from Drafts, from this browser, from
+  // the schedule) is as it was left. Signing it again put back a signature
+  // that had been taken out, or "No signature" that had been chosen.
+  $("#cBody").innerHTML = opts.reopen ? cleanHtml(opts.html) : withSignature(cleanHtml(opts.html), sigFor(composeAddress(), !!replyTo));
   syncSignatureState();
   // Nothing to answer in a message that is not a reply to anything.
   $("#aiDraft").hidden = !replyTo;
@@ -8524,9 +8536,8 @@ function sigNode(sig, picked) {
  */
 function withSignature(html, sig) {
   if (!sig) return html || "";
-  // Already signed. A draft, a message kept in this browser and a scheduled
-  // message taken out for editing all come back with the signature they were
-  // written with, and each reopening used to add one more underneath it.
+  // Already signed: a reopened message does not come here at all (see
+  // openCompose), but whatever else arrives signed is not signed twice.
   // Looked for as an element rather than as text, in a template so nothing
   // in it loads. cleanHtml has been over this first and leaves the class on
   // the composer's own block only, so a quoted message cannot stand in for it.
@@ -10127,6 +10138,12 @@ async function postSend(body, at, which = sendIdentity()) {
   const moved = draftSession !== session;
   if (!res || !res.ok) {
     const why = tw(d.error) || (at ? t("Could not schedule") : t("Could not send"));
+    // A reaction has no composer and is not a draft: it simply does not go.
+    // Its session is never the composer's, so it used to land in Drafts below.
+    if (which.reaction) {
+      toast(t("Reaction not sent — {reason}", { reason: why }));
+      return null;
+    }
     // The composer holds another message now, so this one exists nowhere on
     // screen: it is filed in Drafts from what was to be sent.
     if (moved) {
@@ -10149,7 +10166,13 @@ async function postSend(body, at, which = sendIdentity()) {
     // to the same key so that nothing retries on its own. Now that the
     // warning is on screen, pressing Send again is a decision to send once
     // more, and needs a key of its own to go through.
-    if (d.uncertain) sendKey = crypto.randomUUID();
+    // The local copy is named after the key, so it moves with it: left under
+    // the old one, it was offered later as an unfinished message.
+    if (d.uncertain) {
+      sendKey = crypto.randomUUID();
+      saveDraftLocal();
+      if (slot !== draftSlot()) localStorage.removeItem(slot);
+    }
     return null;
   }
   // The composer holds another message now. Its draft, its local copy and its
@@ -10365,8 +10388,10 @@ function replyParticipants(opts) {
   if (!opts.reply) return set;
   const m = [typeof current !== "undefined" && current && current.message, ...messages].find((x) => x && x.id === opts.reply);
   if (m) for (const a of [m.from_email, ...addressesIn(m.to_line), ...addressesIn(m.cc_line)]) if (a) set.add(String(a).toLowerCase());
-  // What a reply opens with is, by construction, what was already on it.
-  if (opts.title === t("Reply") || opts.title === t("Reply all")) for (const a of [...addressesIn(opts.to), ...addressesIn(opts.cc)]) set.add(a);
+  // What a reply opens with is, by construction, what was already on it —
+  // when it has just been built. A reply taken up again from Drafts or this
+  // browser carries whatever was added to it since, typos included.
+  if (opts.replyBuilt) for (const a of [...addressesIn(opts.to), ...addressesIn(opts.cc)]) set.add(a);
   return set;
 }
 
@@ -10421,7 +10446,7 @@ async function confirmRecipients() {
       lines.join(NL) + NL + NL + (one
         ? t("You have not written to it before. A typo sends a message to a stranger.")
         : t("You have not written to them before. A typo sends a message to a stranger.")),
-      { ok: t("Send anyway"), cancel: t("Go back") }
+      { ok: t("Send anyway"), cancel: t("Go back"), cancelFirst: true }
     );
     if (!go) return null;
   }
@@ -10430,8 +10455,11 @@ async function confirmRecipients() {
   if (ex) {
     const r = await askChoice(
       t("Show everyone each other's address?"),
-      t("{people} people at {domains} different domains are on To and Cc. Each of them will see everyone else's address. Bcc keeps them private.", { people: ex.outside.length, domains: ex.domains.length }),
-      { ok: t("Send anyway"), alt: t("Move them to Bcc"), cancel: t("Go back") }
+      // All at one free-mail provider, each a stranger to the others.
+      ex.domains.length === 1
+        ? t("{people} people at {domain} are on To and Cc. Each of them will see everyone else's address. Bcc keeps them private.", { people: ex.outside.length, domain: ex.domains[0] })
+        : t("{people} people at {domains} different domains are on To and Cc. Each of them will see everyone else's address. Bcc keeps them private.", { people: ex.outside.length, domains: ex.domains.length }),
+      { ok: t("Send anyway"), alt: t("Move them to Bcc"), cancel: t("Go back"), cancelFirst: true }
     );
     if (r === null) return null;
     if (r === "alt") {
@@ -10557,6 +10585,7 @@ $("#outboxList").addEventListener("click", async (e) => {
       html: m.html,
       reply: m.reply_to || null,
       importance: m.importance,
+      reopen: true,
     });
     if (m.bcc) {
       addrSet("#cBcc", "#cBccChips", m.bcc);
@@ -10716,6 +10745,7 @@ async function resumeDraft(id) {
     // left as it is, and what is written here is saved beside it.
     pid: carried ? "" : d.message.mid || "",
     rowId: id,
+    reopen: true,
   });
   // Kept on the row rather than read back out of the body, and put back here
   // because openCompose clears Bcc on purpose: a reply must never inherit

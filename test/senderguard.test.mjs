@@ -51,6 +51,25 @@ const BENIGN = [
   // Domains that are merely near a short brand.
   ["Ample Works", "hi@ample.test"],
   ["Maples", "hi@apples.test"],
+  // A brand's name with its own address in it, sent from that address.
+  ["PayPal service@paypal.com", "service@paypal.com"],
+  ["PayPal (service@paypal.com)", "service@mail.paypal.com"],
+  ["Camille Roux (camille@atelier-roux.fr)", "camille@atelier-roux.fr"],
+  // A brand's own domains and subdomains, however deep.
+  ["PayPal", "x@paypal.com"],
+  ["Apple", "no_reply@email.apple.com"],
+  ["Google", "a@b.c.google.com"],
+  ["Amazon", "x@marketplace.amazon.co.uk"],
+  // A brand word in front of a domain that is somebody's own, short brands left out.
+  ["Zoom room", "rooms@zoom.studio-dupont.test"],
+  ["Mail", "ups@ups.acme.test"],
+  // Names and domains not written in the Latin alphabet.
+  ["Иван Петров", "ivan@mail.ru"],
+  ["Ольга (olga@yandex.ru)", "olga@yandex.ru"],
+  ["Αλέξανδρος Παπαδόπουλος", "alex@example.gr"],
+  ["Νίκος", "nikos@otenet.gr"],
+  ["Пример", "info@xn--e1afmkfd.xn--p1ai"],
+  ["王伟", "wang@qq.com"],
 ];
 for (const [name, email] of BENIGN) eq(kinds(name, email), [], `no warning for ${JSON.stringify(name)} <${email}>`);
 
@@ -66,7 +85,7 @@ const HOSTILE = [
   ["DHL Express", "info@dhl-delivery.top", ["brand-name"]],
   ["Google Security Alert", "no-reply@gooogle.com", ["brand-name", "lookalike-domain"]],
   ["Microsoft", "support@rnicrosoft.com", ["brand-name", "lookalike-domain"]],
-  ["LinkedIn", "notifications@linkedin.com.evil.test", ["brand-name"]],
+  ["LinkedIn", "notifications@linkedin.com.evil.test", ["brand-name", "lookalike-domain"]],
   ["Amazon", "x@amazon.tk", ["brand-name", "lookalike-domain"]],
   ["Alice", "alice@pay-pal.com", ["lookalike-domain"]],
   ["Bob", "bob@micros0ft.net", ["lookalike-domain"]],
@@ -75,6 +94,19 @@ const HOSTILE = [
   ["support@paypal.com", "x@evil.test", ["name-is-address"]],
   ["https://www.apple.com", "x@evil.test", ["name-is-address"]],
   ["paypal.com", "x@evil.test", ["brand-name", "name-is-address"]],
+  // An address written into the name, after the brand or around it.
+  ["PayPal service@paypal.com", "x@evil.ru", ["brand-name", "name-is-address"]],
+  ["PayPal (service@paypal.com)", "x@evil.ru", ["brand-name", "name-is-address"]],
+  ["PayPal <service@paypal.com>", "x@evil.ru", ["brand-name", "name-is-address"]],
+  ["Camille Roux (camille@atelier-roux.fr)", "x@evil.ru", ["name-is-address"]],
+  // Letters from another alphabet that look like Latin ones, in the name and in the domain.
+  ["Pаypal", "x@evil.ru", ["brand-name"]],
+  ["Аpple Support", "x@evil.ru", ["brand-name"]],
+  ["Alice", "x@xn--pypal-4ve.com", ["lookalike-domain"]],
+  ["Alice", "x@xn--pple-43d.com", ["lookalike-domain"]],
+  // A brand's name in front of somebody else's domain.
+  ["Alice", "x@paypal.com.evil.ru", ["lookalike-domain"]],
+  ["Alice", "x@secure.amazon.co.uk.evil.ru", ["lookalike-domain"]],
 ];
 for (const [name, email, want] of HOSTILE) eq(kinds(name, email), want, `warns about ${JSON.stringify(name)} <${email}>`);
 
@@ -82,6 +114,10 @@ for (const [name, email, want] of HOSTILE) eq(kinds(name, email), want, `warns a
 const w = senderWarnings("PayPal Security", "security@gmail.com")[0];
 ok(w.text.includes("security@gmail.com") && w.text.includes("PayPal"), `the sentence names the brand and the real address — ${w.text}`);
 ok(senderWarnings("PayPal", "x@paypa1.com").every((x) => x.text.includes("x@paypa1.com")), "every sentence shows the address it is about");
+const front = senderWarnings("Alice", "x@paypal.com.evil.ru")[0]?.text || "";
+ok(front.includes("x@paypal.com.evil.ru") && front.includes("evil.ru") && front.includes("PayPal"), `a brand in front of another domain names the domain it really is — ${front}`);
+const idn = senderWarnings("Alice", "x@xn--pypal-4ve.com")[0]?.text || "";
+ok(idn.includes("x@xn--pypal-4ve.com") && idn.includes("paypal.com"), `a domain in look-alike letters names the one it imitates — ${idn}`);
 
 // No address, nothing to compare.
 eq(senderWarnings("PayPal", ""), [], "no address, no warning");

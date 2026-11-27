@@ -10,14 +10,16 @@
  *                    the address is not at one of that brand's domains
  *   lookalike-domain the address's domain is one character from a brand's,
  *                    or is the brand with digits, hyphens or lookalike letters
- *                    put in (paypa1, pay-pal, rnicrosoft), or is the brand's
- *                    own name under a top level that is mostly spam
- *   name-is-address  the display name is itself an address or a web address,
- *                    and it is not the sender's
+ *                    put in (paypa1, pay-pal, rnicrosoft, or a Cyrillic а in
+ *                    xn--pypal-4ve), or is the brand's own name under a top
+ *                    level that is mostly spam, or puts the brand's name in
+ *                    front of somebody else's domain (paypal.com.evil.test)
+ *   name-is-address  the display name is a web address, or has an address
+ *                    in it, that is not the sender's
  *
  * A false alarm teaches people to ignore the bar, so each rule is narrow on
  * purpose. A display name counts as naming a brand only when it is nothing
- * but the brand and generic role words: "Amazonia Travel", "Dr. Apple" and
+ * but the brand, generic role words and the brand's own words and addresses: "Amazonia Travel", "Dr. Apple" and
  * "Camille via LinkedIn" are not "Amazon", "Apple" and "LinkedIn". Whether
  * the sender is somebody you know is for the caller to decide; this does not
  * look at your contacts.
@@ -92,6 +94,65 @@ export function registrable(host) {
   return { sld: tail[0], tld: tail.slice(1).join("."), domain: tail.join(".") };
 }
 
+/**
+ * A label of an internationalised domain, from its xn-- form (RFC 3492), or
+ * null when it is not valid punycode. Here so that xn--pypal-4ve.com can be
+ * read as the "pаypal" it shows in a mail client, Cyrillic а and all.
+ */
+export function punyDecode(s) {
+  const out = [];
+  let n = 128, i = 0, bias = 72;
+  const dash = s.lastIndexOf("-");
+  for (let j = 0; j < Math.max(dash, 0); j++) out.push(s.charCodeAt(j));
+  for (let at = dash > 0 ? dash + 1 : 0; at < s.length; ) {
+    const old = i;
+    for (let w = 1, k = 36; ; k += 36) {
+      if (at >= s.length) return null;
+      const c = s.charCodeAt(at++);
+      const d = c >= 48 && c <= 57 ? c - 22 : c >= 65 && c <= 90 ? c - 65 : c >= 97 && c <= 122 ? c - 97 : 36;
+      if (d >= 36) return null;
+      i += d * w;
+      const t = k <= bias ? 1 : k >= bias + 26 ? 26 : k - bias;
+      if (d < t) break;
+      w *= 36 - t;
+    }
+    const len = out.length + 1;
+    let delta = old === 0 ? Math.floor((i - old) / 700) : Math.floor((i - old) / 2);
+    delta += Math.floor(delta / len);
+    let k = 0;
+    for (; delta > 455; k += 36) delta = Math.floor(delta / 35);
+    bias = k + Math.floor((36 * delta) / (delta + 38));
+    n += Math.floor(i / len);
+    i %= len;
+    if (n > 0x10ffff) return null;
+    out.splice(i++, 0, n);
+  }
+  return String.fromCodePoint(...out);
+}
+
+/** Cyrillic and Greek letters drawn like Latin ones, and the Latin letter they pass for. */
+const FOLD = Object.fromEntries(
+  ("аa еe оo рp сc уy хx іi јj ѕs ԁd һh ӏl ԛq ԝw ёe їi кk " +
+    "АA ВB ЕE КK МM НH ОO РP СC ТT УY ХX ІI ЈJ ЅS " +
+    "αa εe ιi κk νv οo ρp υu χx " +
+    "ΑA ΒB ΕE ΖZ ΗH ΙI ΚK ΜM ΝN ΟO ΡP ΤT ΥY ΧX").split(" ").map((p) => [p[0], p[1]])
+);
+
+/**
+ * A word as the Latin one it is drawn to look like, when every letter in it
+ * is Latin or passes for Latin; otherwise as it is. So "Pаypal" with a
+ * Cyrillic а is "Paypal", while "Иван" and "Αλέξανδρος", which have letters
+ * no Latin one looks like, are left as they are and never match a brand.
+ */
+const fold = (word) => {
+  const latin = [...word].map((ch) => FOLD[ch] || ch).join("");
+  return /^[\x00-\x7f]*$/.test(latin) ? latin : word;
+};
+
+/** A host as it reads on screen: xn-- labels decoded, look-alike letters folded. */
+const plainHost = (host) =>
+  String(host || "").toLowerCase().split(".").map((l) => fold(l.startsWith("xn--") ? punyDecode(l.slice(4)) ?? l : l).toLowerCase()).join(".");
+
 /** The word letters look alike in, with what is put in to disguise it taken out. */
 const collapse = (s) =>
   s.replace(/rn/g, "m").replace(/vv/g, "w").replace(/-/g, "").replace(/[il]/g, "l");
@@ -120,20 +181,31 @@ const words = (s) =>
   String(s || "")
     .normalize("NFD")
     .replace(/[̀-ͯ]/g, "")
+    .split(/[^\p{L}\p{N}]+/u)
+    .map(fold)
+    .join(" ")
     .toLowerCase()
     .split(/[^a-z0-9]+/)
     .filter(Boolean);
 
-/** The brand a display name is, if it is one and nothing else. */
+/** Every address written somewhere in a display name. */
+const IN_NAME = /[^\s@<>"'()[\],;:]+@([^\s@<>"'()[\],;:]+\.[a-z]{2,})/gi;
+
+/**
+ * The brand a display name is, if it is one and nothing else. An address
+ * written into the name is set aside first, and the brand's own words may
+ * follow it: "PayPal (service@paypal.com)" is a name that says PayPal.
+ */
 function brandNamed(name) {
-  const w = words(name);
+  const w = words(String(name || "").replace(IN_NAME, " "));
   if (!w.length || / via /i.test(` ${name} `)) return null;
   const body = w[0] === "the" ? w.slice(1) : w;
   let best = null;
   for (const b of BRANDS) {
+    const own = new Set([...b.names.flatMap((x) => x.split(" ")), ...b.slds]);
     for (const alias of b.names) {
       const a = alias.split(" ");
-      if (a.length <= body.length && a.every((x, i) => body[i] === x) && body.slice(a.length).every((x) => ROLE_WORDS.has(x))) {
+      if (a.length <= body.length && a.every((x, i) => body[i] === x) && body.slice(a.length).every((x) => ROLE_WORDS.has(x) || own.has(x))) {
         if (!best || a.length > best.len) best = { brand: b, len: a.length };
       }
     }
@@ -146,15 +218,27 @@ const atBrand = (b, host) => {
   return b.slds.includes(r.sld) && !RISKY_TLDS.has(r.tld.split(".").pop());
 };
 
-/** The brand a domain is dressed up as, if it is, and how. */
+/**
+ * The brand a domain is dressed up as, if it is, and how. The domain is read
+ * as a mail client shows it, so xn--pypal-4ve.com is "pаypal.com" and is
+ * caught like any other disguise.
+ */
 function lookalikeOf(host) {
-  const r = registrable(host);
+  const shown = plainHost(host);
+  const r = registrable(shown);
   if (!r.sld) return null;
+  const raw = registrable(host).sld;
+  // What stands in front of the registered name: "paypal" and "com" in paypal.com.evil.test.
+  const front = shown.split(".").slice(0, -r.domain.split(".").length);
   for (const b of BRANDS) {
     if (atBrand(b, host)) continue;
     const real = b.slds[0];
-    // The brand's own name under a top level that is mostly spam.
-    if (b.slds.includes(r.sld)) return { brand: b, real: `${real}.com`, how: "tld" };
+    // The brand's own name under a top level that is mostly spam, or spelt
+    // in letters that only look like its own.
+    if (b.slds.includes(r.sld)) return { brand: b, real: `${real}.com`, how: r.sld === raw ? "tld" : "disguised" };
+    // The brand's name in front of somebody else's domain. Names under five
+    // letters (ups, dhl, zoom) are left out: zoom.acme.com is a meeting room.
+    if (real.length >= 5 && front.includes(real)) return { brand: b, real: `${real}.com`, how: "front" };
     const mine = skeletons(r.sld);
     const theirs = collapse(real);
     if (r.sld.length >= 3 && mine.includes(theirs)) {
@@ -169,16 +253,19 @@ function lookalikeOf(host) {
   return null;
 }
 
-const ADDRESS = /^[^\s@<>"']+@([^\s@<>"']+\.[a-z]{2,})$/i;
 const WEBADDR = /^(?:https?:\/\/)?(?:www\.)?((?:[a-z0-9-]+\.)+([a-z]{2,}))\/?$/i;
 
-/** What the display name claims to be an address of, or "". */
-function nameAsHost(name) {
+/**
+ * The hosts the display name claims to be an address at: of every address
+ * written anywhere in it ("PayPal (service@paypal.com)"), or of the name when
+ * it is a web address on its own.
+ */
+function nameHosts(name) {
   const n = String(name || "").trim().replace(/^["']+|["']+$/g, "");
-  const a = ADDRESS.exec(n);
-  if (a && NAME_TLDS.has(a[1].split(".").pop().toLowerCase())) return a[1].toLowerCase();
+  const hosts = [...n.matchAll(IN_NAME)].map((a) => a[1].toLowerCase()).filter((h) => NAME_TLDS.has(h.split(".").pop()));
   const w = WEBADDR.exec(n);
-  return w && NAME_TLDS.has(w[2].toLowerCase()) ? w[1].toLowerCase() : "";
+  if (w && NAME_TLDS.has(w[2].toLowerCase())) hosts.push(w[1].toLowerCase());
+  return hosts;
 }
 
 /**
@@ -202,12 +289,13 @@ export function senderWarnings(fromName, fromEmail) {
     const text =
       like.how === "tld"
         ? t("The address {email} is at a look-alike domain: {domain} borrows the name of {brand} on a domain it does not use.", values)
-        : t("The address {email} is at a look-alike domain: {domain} looks like {real}, which belongs to {brand}, but is not it.", values);
+        : like.how === "front"
+          ? t("The address {email} is at a look-alike domain: it starts with {brand}'s name, but the domain is {domain}, which is not {brand}'s.", values)
+          : t("The address {email} is at a look-alike domain: {domain} looks like {real}, which belongs to {brand}, but is not it.", values);
     out.push({ kind: "lookalike-domain", text });
   }
 
-  const claimed = nameAsHost(fromName);
-  if (claimed && registrable(claimed).domain !== registrable(host).domain) {
+  if (nameHosts(fromName).some((h) => registrable(h).domain !== registrable(host).domain)) {
     out.push({ kind: "name-is-address", text: t("The sender's name shows {name}, but the message came from {email}.", { name: String(fromName).trim(), email }) });
   }
   return out;
