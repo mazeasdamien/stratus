@@ -52,3 +52,9 @@ eq(exposure([...five.slice(0, 4), "ME@studio.test", "b@two.test"], own), null, "
 eq(exposure(["a@gmail.com", "b@gmail.com", "c@gmail.com", "d@outlook.com", "e@icloud.com"], own)?.domains.length, 3, "free-mail addresses are outside, even at the domain of your own address");
 eq(exposure(five, ["me@icloud.com"])?.outside.length, 5, "an address at a free-mail provider gives you no domain of your own");
 eq(exposure(five, own)?.domains.sort(), ["five.test", "four.test", "one.test", "three.test", "two.test"], "it reports the domains");
+// Free mail: every address is a stranger of its own, whatever the provider.
+const seven = ["a", "b", "c", "d", "e", "f", "g"].map((x) => `${x}@gmail.com`);
+eq(exposure(seven, own)?.outside.length, 7, "seven people at gmail.com are seven parties, not one team");
+eq(exposure(seven, own)?.domains, ["gmail.com"], "and the domain reported is the one they are at");
+eq(exposure(["a@gmail.com", "b@gmail.com", "c@gmail.com", "d@gmail.com"], own), null, "four at gmail.com are still under the five");
+eq(exposure(["ann@acme-corp.test", "ben@acme-corp.test", "cat@acme-corp.test", "dan@acme-corp.test", "eve@acme-corp.test"], own), null, "five colleagues at one company domain are a team");

@@ -123,7 +123,7 @@ const server = createServer(async (req, res) => {
   if (p === "/api/messages/d1" || p === "/api/messages/d2") {
     const id = p.slice(-2);
     const files = id === "d1" ? [{ filename: "a.pdf", type: "application/pdf", size: 10, part: "2" }] : [];
-    return json({ message: { ...mk("m9", "You", "A draft"), id, mid: `<${id}@x>`, folder: "drafts" }, account: accounts[0], invite: null, rsvp: "", body: { html: "<div>draft words</div>", attachments: files, blocked: 0 } });
+    return json({ message: { ...mk("m9", "You", "A draft"), from_email: "you@icloud.com", id, mid: `<${id}@x>`, folder: "drafts" }, account: accounts[0], invite: null, rsvp: "", body: { html: "<div>draft words</div>", attachments: files, blocked: 0 } });
   }
   const detail = /^\/api\/messages\/(m\d)$/.exec(p);
   if (detail && knobs.cid) {
@@ -140,11 +140,13 @@ const server = createServer(async (req, res) => {
       body: { html: "<p>hello</p><blockquote>an older message, quoted</blockquote>", attachments: files, blocked: 0, replyTo: detail[1] === "m3" ? "Customer <customer@x.fr>" : "" },
     });
   }
+  if (p === "/api/draft") await wait(knobs.draftDelay);
   if (p === "/api/draft") return knobs.draftFail ? json({ error: "the server refused it" }, 500) : json({ ok: true, pid: `<draft${log.length}@x>`, filed: true });
   if (p === "/api/outbox") return json({ outbox: [{ id: OUT, account_id: "a1", at: now + 3600000, subject: "Scheduled one", to_line: "zoe@x.fr", tries: 0 }] });
   if (p === `/api/outbox/${OUT}/cancel`) return json({ ok: true, message: { account_id: "a1", to: "zoe@x.fr", subject: "Scheduled one", html: "<div>later</div>", text: "later" } });
   if (p === "/api/send") {
     await wait(knobs.sendDelay);
+    if (knobs.sendUncertain) return json({ error: "No answer from Apple — it may have gone", uncertain: true }, 502);
     return knobs.sendFail ? json({ error: "Apple refused it" }, 502) : json({ ok: true, filed: true }, 202);
   }
   if (p === "/api/assist") {
@@ -590,7 +592,7 @@ try {
     // A reply-all to people who were all on the message is not asked about.
     await fresh();
     s = await ev(`${open}
-      await compose(${JSON.stringify(five)}, "", { title: "Reply all", reply: "m1", to: ${JSON.stringify(five)} }); $("#cSend").click(); await wait(400);
+      await compose(${JSON.stringify(five)}, "", { title: "Reply all", reply: "m1", to: ${JSON.stringify(five)}, replyBuilt: true }); $("#cSend").click(); await wait(400);
       return state();`);
     ok(!s.asking && s.held, `a reply-all whose recipients were all already on the message goes straight to the hold — ${JSON.stringify(s)}`);
     // The same five, written fresh into a new message, are asked about.
@@ -640,6 +642,122 @@ try {
       current.message.from_name = "PayPal"; await renderSenderWarning(current.message); await wait(100);
       return { before, warned: !$("#rWarn").hidden, after: !$("#rReact").hidden };`);
     ok(w.before && w.warned && !w.after, `a message carrying the warning gets no reaction button — ${JSON.stringify(w)}`);
+  });
+
+  await scenario("reaction-fails", async () => {
+    await fresh({ sendFail: 1 });
+    const s = await ev(`
+      await openMsg("m3", messages[2]); await wait(700);
+      $("#rReact").click(); await wait(200);
+      document.querySelector('#reactRow [data-emoji="👍"]').click(); await wait(200);
+      pendingSend && pendingSend.fire(); await wait(900);
+      return { toast: $("#toast").textContent, composing: document.body.classList.contains("composing") };`);
+    ok((await posts("/api/send")).length === 1, "the reaction was tried once");
+    ok((await drafts()).length === 0 && !s.composing, `a reaction that fails is not filed in Drafts and opens no composer — drafts ${(await drafts()).length}, ${JSON.stringify(s)}`);
+    ok(/reaction/i.test(s.toast) && /refused/.test(s.toast), `and it says the reaction did not go, and why — ${JSON.stringify(s.toast)}`);
+  });
+
+  await scenario("reply-resumed", async () => {
+    // A reply kept in this browser, with an address added to it by hand. Taken
+    // up again, the added address is not "already on the message".
+    await fresh({ draftFail: 1 });
+    const s = await ev(`
+      await openMsg("m1", messages[0]); await wait(700);
+      startReply(false); await wait(200);
+      addrSet("#cCc", "#cCcChips", "alice@acme-corp.tset"); $("#cCcWrap").hidden = false;
+      $("#cBody").insertAdjacentHTML("afterbegin", "<div>words</div>"); $("#cBody").dispatchEvent(new Event("input", { bubbles: true })); await wait(900);
+      closeSheets(); await wait(500);
+      const kept = keptDraft();
+      resumeKept(kept); await wait(300);
+      $("#cSend").click(); await wait(400);
+      const r = { title: kept?.title, cc: kept?.cc, asking: $("#modal").open, detail: $("#modalDetail").textContent, held: !!pendingSend };
+      if ($("#modal").open) $("#modalCancel").click();
+      return r;`);
+    ok(s.title === "Reply" && s.asking && /alice@acme-corp\.tset/.test(s.detail) && !s.held, `a resumed reply still asks about a look-alike added to it — ${JSON.stringify(s)}`);
+    // A reply just built, with nothing added, is not asked about.
+    await fresh();
+    const r = await ev(`
+      await openMsg("m1", messages[0]); await wait(700);
+      startReply(false); await wait(200);
+      $("#cBody").insertAdjacentHTML("afterbegin", "<div>words</div>");
+      $("#cSend").click(); await wait(400);
+      const r = { asking: $("#modal").open, held: !!pendingSend };
+      cancelPendingSend(); return r;`);
+    ok(!r.asking && r.held, `a reply just built goes straight to the hold — ${JSON.stringify(r)}`);
+  });
+
+  await scenario("warning-focus", async () => {
+    // Ctrl+Enter sends; an Enter pressed again a moment later, out of habit,
+    // must land on Go back and not on Send anyway.
+    const key = (mods, type) => cdp("Input.dispatchKeyEvent", { type, key: "Enter", code: "Enter", windowsVirtualKeyCode: 13, modifiers: mods, ...(type === "keyDown" ? { text: "\r" } : {}) });
+    const press = async (mods) => { await key(mods, "keyDown"); await key(mods, "keyUp"); };
+    for (const [label, to, cc] of [["look-alike", "alice@acme-corp.tset", ""], ["exposure", "a@one.test, b@two.test, c@three.test", "d@four.test, e@five.test"]]) {
+      await fresh();
+      await ev(`
+        openCompose(); await wait(150);
+        addrSet("#cTo", "#cToChips", ${JSON.stringify(to)}); if (${JSON.stringify(cc)}) { addrSet("#cCc", "#cCcChips", ${JSON.stringify(cc)}); $("#cCcWrap").hidden = false; }
+        $("#cSubj").value = "Hello"; $("#cBody").innerHTML = "<div>words</div>"; await loadContacts(); $("#cBody").focus();`);
+      await press(2);
+      await sleep(400);
+      const mid = await ev(`return { asking: $("#modal").open, focus: document.activeElement && document.activeElement.id };`);
+      await press(0);
+      await sleep(400);
+      const end = await ev(`const r = { asking: $("#modal").open, held: !!pendingSend, composing: document.body.classList.contains("composing") }; cancelPendingSend(); return r;`);
+      ok(mid.asking && mid.focus === "modalCancel", `the ${label} question opens with focus on Go back — ${JSON.stringify(mid)}`);
+      ok(!end.asking && !end.held && end.composing && (await posts("/api/send")).length === 0, `and a second Enter goes back to the message, sending nothing — ${JSON.stringify(end)}`);
+    }
+  });
+
+  await scenario("signature-kept-off", async () => {
+    // "No signature" chosen, and the message put away. Each way back in
+    // brings it back as it was saved, without a signature added.
+    const hasSig = `!!$("#cBody").querySelector(".sig")`;
+    await fresh({ sigs: 1, draftFail: 1 });
+    const local = await ev(`
+      openCompose(); await wait(150); fill("Unsigned", "no signature on this one");
+      $("#cSigPick").value = "none"; $("#cSigPick").dispatchEvent(new Event("change", { bubbles: true })); await wait(900);
+      const before = ${hasSig};
+      closeSheets(); await wait(500);
+      resumeKept(keptDraft()); await wait(300);
+      return { before, after: ${hasSig}, picker: $("#cSigPick").value };`);
+    ok(!local.before && !local.after && local.picker === "none", `a message kept in this browser comes back without a signature it had none of — ${JSON.stringify(local)}`);
+    await fresh({ sigs: 1 });
+    const saved = await ev(`await resumeDraft("d2"); await wait(300); return { sig: ${hasSig}, html: $("#cBody").innerHTML };`);
+    ok(!saved.sig, `a draft from Drafts comes back as it was saved — ${JSON.stringify(saved)}`);
+    await fresh({ sigs: 1 });
+    const later = await ev(`$("#outboxList").innerHTML = '<button data-oedit="${OUT}">Edit</button>'; $("#outboxList").firstChild.click(); await wait(500); return { sig: ${hasSig}, html: $("#cBody").innerHTML };`);
+    ok(!later.sig, `a scheduled message taken out for editing comes back as it was scheduled — ${JSON.stringify(later)}`);
+    // A new message, and a reply, are still signed.
+    const signed = await ev(`
+      openCompose(); await wait(150); const fresh = ${hasSig};
+      await openMsg("m1", messages[0]); await wait(700); startReply(false); await wait(200);
+      return { fresh, reply: ${hasSig} };`);
+    ok(signed.fresh && signed.reply, `a new message and a reply still open with the signature — ${JSON.stringify(signed)}`);
+  });
+
+  await scenario("close-during-save", async () => {
+    // One message closed while the save of the one before it is still on its
+    // way: the second waits its turn, and is saved, not dropped.
+    await fresh({ draftDelay: 800 });
+    const s = await ev(`
+      openCompose(); await wait(150); fill("First", "one"); closeSheets(); await wait(100);
+      openCompose(); await wait(150); fill("Second", "two"); const slot = draftSlot(); closeSheets(); await wait(2500);
+      return { local: localStorage.getItem(slot) ? JSON.parse(localStorage.getItem(slot)).subject : null };`);
+    const d = (await drafts()).map((x) => x.body?.subject);
+    ok(JSON.stringify(d) === JSON.stringify(["First", "Second"]), `both messages reach Drafts, in order — posted ${JSON.stringify(d)}, local copy of the second: ${s.local}`);
+  });
+
+  await scenario("uncertain-send", async () => {
+    // The server could not say whether it went: Send gets a new key, and the
+    // local copy moves with it rather than being left under the old one.
+    await fresh({ sendUncertain: 1 });
+    const s = await ev(`
+      openCompose(); await wait(150); fill("Maybe gone", "words"); await wait(900);
+      const oldSlot = draftSlot();
+      $("#cSend").click(); await wait(300); pendingSend && pendingSend.fire(); await wait(700);
+      const slots = Object.keys(localStorage).filter((k) => k.startsWith("dmzs-draft"));
+      return { rotated: draftSlot() !== oldSlot, slots, mine: slots.includes(draftSlot()), offered: keptDraft()?.subject || null };`);
+    ok(s.rotated && s.mine && s.slots.length === 1 && s.offered === null, `one local copy, under the new key, and nothing offered as unfinished — ${JSON.stringify(s)}`);
   });
 
   await scenario("stale-selection", async () => {
