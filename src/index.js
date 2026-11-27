@@ -127,9 +127,11 @@ async function route(request, env, ctx) {
     // taken off this device stops working at the same moment.
     const leaving = await readSession(getCookie(request), env.AUTH_SECRET || "").catch(() => null);
     if (leaving) await revokeSession(leaving, env).catch(() => {});
+    // The fragment tells the page it lands on that this was a sign-out, not a
+    // session that ran out: only then are the unfinished drafts removed too.
     return new Response(null, {
       status: 302,
-      headers: { Location: "/", "Set-Cookie": clearCookie() },
+      headers: { Location: "/#signed-out", "Set-Cookie": clearCookie() },
     });
   }
 
@@ -460,6 +462,9 @@ function denied() {
 // A device with no session keeps no mail: this is where signing out at /logout
 // lands, and the app page never runs to remove the offline copy itself.
 try{indexedDB.deleteDatabase("stratus-offline");localStorage.removeItem("dmzs-offline")}catch(e){}
+// An unfinished draft carries the mail it quotes. A session that ran out keeps
+// it, for the owner to resume; a sign-out does not.
+try{if(location.hash==="#signed-out"){for(var i=localStorage.length-1;i>=0;i--){var k=localStorage.key(i);if(k&&k.indexOf("dmzs-draft")===0)localStorage.removeItem(k)}history.replaceState(null,"","/")}}catch(e){}
 if(window.StratusI18n) StratusI18n.apply(document);
 </script></body></html>`,
     { status: 401, headers: { "Content-Type": "text/html; charset=utf-8" } }
