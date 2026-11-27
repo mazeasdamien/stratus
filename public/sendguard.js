@@ -105,11 +105,14 @@ export function lookalikes(recipients, known, own = []) {
  * Many outside addresses, shown to each other.
  *
  * Five or more recipients in To and Cc together, outside your own domains,
- * across at least two domains. Five at one company is a team; five at five
- * is a list. Bcc is not passed in: it is the way out of this. Free-mail
- * domains are never yours, whoever you are at one.
+ * from at least two parties. Five at one company is a team; five at five
+ * is a list. An address at a free-mail provider is a party of its own: seven
+ * people at gmail.com are seven strangers, not a team. Bcc is not passed in:
+ * it is the way out of this. Free-mail domains are never yours, whoever you
+ * are at one.
  *
- * Returns null, or { outside, domains }.
+ * Returns null, or { outside, domains }, `domains` being the distinct
+ * domains the outside addresses are at.
  */
 export function exposure(recipients, ownAddresses) {
   const mine = new Set(ownAddresses.map(domainOf).filter((d) => d && !FREEMAIL.has(d)));
@@ -122,7 +125,8 @@ export function exposure(recipients, ownAddresses) {
     if (!mine.has(domainOf(addr))) outside.push(addr);
   }
   const domains = [...new Set(outside.map(domainOf))];
-  return outside.length >= 5 && domains.length >= 2 ? { outside, domains } : null;
+  const parties = new Set(outside.map((a) => (FREEMAIL.has(domainOf(a)) ? a : domainOf(a))));
+  return outside.length >= 5 && parties.size >= 2 ? { outside, domains } : null;
 }
 
 // The page reaches them from its own script.
