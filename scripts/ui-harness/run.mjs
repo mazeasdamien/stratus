@@ -169,7 +169,10 @@ const server = createServer(async (req, res) => {
     return json({ calendars: knobs.twoCals ? [home, { ...home, id: "c2", name: "Work", position: 1 }] : [home] });
   }
   if (p === "/api/calendar/events" && req.method === "GET") {
-    return json({ events: calOccurrences(Number(url.searchParams.get("from")), Number(url.searchParams.get("to"))), incomplete: false });
+    // `calOff` minutes past the hour, a start no quarter-hour snap leaves alone.
+    const off = Number(knobs.calOff || 0) * 60_000;
+    const events = calOccurrences(Number(url.searchParams.get("from")), Number(url.searchParams.get("to"))).map((o) => ({ ...o, start: o.start + off, end: o.end + off }));
+    return json({ events, incomplete: false });
   }
   if (p === "/api/calendar/events/e1" && req.method === "GET") return json({ event: calSeries });
   if (p.startsWith("/api/calendar/events")) {
@@ -743,6 +746,28 @@ try {
       $("#calEvTitle").value = "Standup, renamed"; ${enter} await wait(100); ${enter} await wait(100);
       $("#calScopeOne").click(); await wait(900);`);
     ok((await calSent("PATCH")).length === 1, `and an event of a series once, the question asked once — ${(await calSent("PATCH")).length} patches`);
+  });
+
+  await scenario("cal-long-press", async () => {
+    // A finger held on an event at 9:07 and lifted where it was.
+    await fresh({ calOff: 7 });
+    const press = (sel, dy) => `
+      const el = document.querySelector(${JSON.stringify(sel)}); if (!el) throw new Error(${JSON.stringify(`nothing at ${sel}`)});
+      const b = el.getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + Math.min(8, b.height / 2);
+      const pe = (type, yy) => el.dispatchEvent(new PointerEvent(type, { pointerId: 7, pointerType: "touch", isPrimary: true, clientX: x, clientY: yy, bubbles: true }));
+      pe("pointerdown", y); await wait(600);
+      ${dy ? `pe("pointermove", y + ${dy / 2}); pe("pointermove", y + ${dy});` : ""}
+      pe("pointerup", y + ${dy}); await wait(400);`;
+    const show = `switchTab("timeline"); cal.view = "week"; cal.day = calMidnight(new Date(${MON})); calRender(true); await calLoad(); await wait(200);`;
+    const asked = await ev(`${show} ${press(`.cal-ev[data-occ="e1@${MON}"]`, 0)} const asked = $("#calScope").open; if (asked) $("#calScopeOne").click(); await wait(300); return asked;`);
+    const still = await calSent("PATCH");
+    ok(!asked && still.length === 0, `a long press that never moves asks nothing and changes nothing — asked ${asked}, ${JSON.stringify(still.map((l) => l.body.start - MON))}`);
+    await ev(`${show} ${press(`.cal-ev[data-occ="e1@${MON}"]`, 80)} await wait(100); if ($("#calScope").open) $("#calScopeOne").click(); await wait(300);`);
+    const moved = await calSent("PATCH");
+    ok(moved.length === 1 && moved[0].body.start > MON + 7 * 60_000, `a long press that then moves still moves the event — ${JSON.stringify(moved.map((l) => l.body.start - MON))}`);
+    await ev(`closeSheets(); await wait(300); ${show} ${press(`.cal-col`, 0)}`);
+    const made = await ev(`await wait(200); return { up: $("#calEvSheet").classList.contains("up"), head: $("#calEvHead").textContent };`);
+    ok(made.up && made.head === "New event", `a long press on empty time still starts a new event — ${JSON.stringify(made)}`);
   });
 
   await scenario("cal-reminder-occurrence", async () => {
