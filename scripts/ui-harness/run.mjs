@@ -575,6 +575,13 @@ try {
     const sets = (x) => (x || "").split(",").map((v) => v.trim()).filter(Boolean).sort();
     ok(JSON.stringify(sets(moved.bcc)) === JSON.stringify(sets(five)) && !/one\.test|two\.test|three\.test|four\.test|five\.test/.test(`${moved.to} ${moved.cc || ""}`), `Move to Bcc sends with all five in Bcc and none in To or Cc — to ${moved.to}, cc ${moved.cc}, bcc ${moved.bcc}`);
 
+    // Seven strangers at one free-mail provider are seven parties.
+    await fresh();
+    s = await ev(`${open}
+      await compose("a1@gmail.com, b2@gmail.com, c3@gmail.com, d4@gmail.com", "e5@gmail.com, f6@gmail.com, g7@gmail.com"); $("#cSend").click(); await wait(300);
+      const r = state(); $("#modalCancel").click(); return r;`);
+    ok(s.asking && /^7 people at gmail\.com are on To and Cc/.test(s.detail), `seven people at gmail.com are asked about, saying where they are — ${JSON.stringify(s.detail)}`);
+
     // Scheduled: asked at scheduling.
     await fresh();
     s = await ev(`${open}
