@@ -3196,8 +3196,9 @@ function closeModal(value) {
 function openModal({ title, detail = "", input = false, value = "", placeholder = "", ok = t("OK"), danger = false, alt = "", cancel = t("Cancel"), cancelFirst = false }) {
   // A second dialog would orphan the first one's promise, so resolve it first.
   if (modalDone) closeModal(null);
-  // A dialog about something the Worker refused carries its words as they came.
-  [title, detail, placeholder, ok, alt, cancel] = [title, detail, placeholder, ok, alt, cancel].map(tw);
+  // The words arrive in the language: a caller with text the Worker wrote puts
+  // it through tw() itself. Doing it here as well rewrote sentences that were
+  // already French.
   $("#modalTitle").textContent = title;
   $("#modalDetail").textContent = detail;
   // A third answer, for the question that has two ways to go on (askChoice).
@@ -3280,9 +3281,9 @@ function liftToast(el) {
 }
 
 function toast(msg, undo, label = t("Undo")) {
-  // Text the Worker wrote arrives here as English; anything already written in
-  // the language passes through unchanged.
-  msg = tw(msg);
+  // The message arrives in the language: a caller with text the Worker wrote
+  // puts it through tw() itself. Doing it here as well rewrote sentences that
+  // were already French ("…v89, le serveur…" came out as "…v89 à le serveur…").
   const el = $("#toast");
   // Built as a text node, never innerHTML: these strings carry folder names and
   // sometimes subjects, and a subject is attacker-controlled.
@@ -4185,7 +4186,7 @@ $("#folderEdit").addEventListener("click", (e) => {
 async function folderCall(path, opts) {
   const res = await api(path, opts).catch(() => null);
   const d = res ? await res.json().catch(() => ({})) : {};
-  if (!res || !res.ok) { toast(d.error || t("That didn't work")); return null; }
+  if (!res || !res.ok) { toast(tw(d.error) || t("That didn't work")); return null; }
   await Promise.all([loadFolders(), loadList(), loadAccounts()]);
   return d;
 }
@@ -4214,7 +4215,7 @@ async function renameFolder(from) {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ from, to: to.trim() }),
-  }).then((r) => r.json().then((j) => (r.ok ? j : (toast(j.error || t("That didn't work")), null))))
+  }).then((r) => r.json().then((j) => (r.ok ? j : (toast(tw(j.error) || t("That didn't work")), null))))
     .catch(() => (toast(t("That didn't work")), null));
   if (!d) return;
   if (wasHere && d.name) folder = d.name;
