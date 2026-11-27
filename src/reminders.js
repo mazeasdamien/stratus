@@ -115,7 +115,7 @@ export async function fireDue(env, now = Date.now()) {
 /** How long after firing a reminder still counts as news for a push, in ms. */
 const RECENT_MS = 3 * 60_000;
 
-const COLUMNS = "id, kind, ref, title, body, at, fired_at";
+const COLUMNS = "id, kind, ref, title, body, at, base_at, fired_at";
 
 /** Reminders fired in the last few minutes and not yet dismissed: what a push is about. */
 export async function recentReminders(env, now = Date.now()) {
