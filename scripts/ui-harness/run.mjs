@@ -45,6 +45,19 @@ const mk = (id, from, subject, extra = {}) => ({
 });
 const messages = [mk("m1", "Camille", "One"), mk("m2", "Lea", "Two"), mk("m3", "Zoe", "Three")];
 const OUT = "11111111-2222-3333-4444-555555555555";
+// The calendar: one local calendar (two with `twoCals`), and a weekly series
+// with an end, stored the way the Worker writes its rule, with a reminder ten
+// minutes before. MON is its first occurrence, a Monday 08:00 UTC to come.
+const DAY = 86_400_000;
+const MON = (() => { const d = new Date(now + DAY); d.setUTCHours(8, 0, 0, 0); while (d.getUTCDay() !== 1) d.setUTCDate(d.getUTCDate() + 1); return d.getTime(); })();
+const calSeries = {
+  id: "e1", calendarId: "c1", calendarName: "Home", uid: "u1", summary: "Standup", location: "", description: "", url: "",
+  start: MON, end: MON + 1800_000, allDay: false, tzid: "Europe/Paris", floating: false, rrule: "FREQ=WEEKLY;COUNT=10;BYDAY=MO",
+  reminderMin: 10, recurrenceId: null, recurring: true, readOnly: false,
+};
+const calOccurrences = (from, to) => Array.from({ length: 10 }, (_, i) => MON + i * 7 * DAY)
+  .filter((s) => s < to && s + 1800_000 > from)
+  .map((s) => ({ id: `e1@${s}`, eventId: "e1", calendarId: "c1", start: s, end: s + 1800_000, allDay: false, floating: false, summary: "Standup", location: "", recurring: true, occurrence: s, readOnly: false }));
 let log = [];
 /** Per-run switches a scenario sets through /__reset: delays and failures. */
 let knobs = {};
@@ -150,6 +163,25 @@ const server = createServer(async (req, res) => {
   if (p === "/api/assist") {
     await wait(knobs.assistDelay);
     return json({ text: "Corrected words." });
+  }
+  if (p === "/api/calendar/calendars") {
+    const home = { id: "c1", name: "Home", kind: "local", color: "#1f6fd0", position: 0 };
+    return json({ calendars: knobs.twoCals ? [home, { ...home, id: "c2", name: "Work", position: 1 }] : [home] });
+  }
+  if (p === "/api/calendar/events" && req.method === "GET") {
+    // `calOff` minutes past the hour, a start no quarter-hour snap leaves alone.
+    const off = Number(knobs.calOff || 0) * 60_000;
+    const events = calOccurrences(Number(url.searchParams.get("from")), Number(url.searchParams.get("to"))).map((o) => ({ ...o, start: o.start + off, end: o.end + off }));
+    return json({ events, incomplete: false });
+  }
+  if (p === "/api/calendar/events/e1" && req.method === "GET") return json({ event: calSeries });
+  if (p.startsWith("/api/calendar/events")) {
+    await wait(knobs.calDelay);
+    return json({ event: { ...calSeries, id: "e9" } }, req.method === "POST" ? 201 : 200);
+  }
+  if (p === "/api/reminders" && knobs.reminder) {
+    const at = MON + 14 * DAY - 10 * 60_000;
+    return json({ reminders: [{ id: "r1", kind: "event", ref: "e1", title: "Standup", body: "In 10 minutes", at: at + 3600_000, base_at: at, fired_at: at }] });
   }
   if (/\/move$/.test(p)) return json({ ok: true, from: "inbox" });
   if (p === "/api/thread") return json({ ok: true, n: 2, from: parsed?.from || "inbox", ids: ["0000000000000001", "0000000000000002"] });
@@ -647,6 +679,109 @@ try {
     const n = await ev(`enterSelmode(); const first = document.querySelector("#list [data-id]"); togglePick(first.closest(".wrap") || first); const before = picked.size; renderFolders(); document.querySelector('[data-folder="archive"]').click(); await wait(400); return { before, after: picked.size, selmode: document.body.classList.contains("selmode") };`);
     ok(n.before === 1 && n.after === 0 && !n.selmode, `changing folder ends the selection — ${JSON.stringify(n)}`);
   });
+  /* ── calendar ── */
+  const calSent = async (method) => (await seen()).filter((l) => l.method === method && l.path.startsWith("/api/calendar/events"));
+  // Opens the occurrence of the series that starts at `start`, as a click on it does.
+  const calOpenAt = (start) => `
+    cal.view = "agenda"; cal.day = calMidnight(new Date(${MON})); await calLoad();
+    const o = cal.occ.find((x) => x.start === ${start});
+    if (!o) throw new Error("no occurrence at ${start}: " + cal.occ.map((x) => x.start));
+    await calEdit(o); await wait(150);`;
+
+  await scenario("cal-series-title", async () => {
+    // A series with an end, its rule stored in the Worker's order: only the title changes.
+    await fresh();
+    const s = await ev(`${calOpenAt(MON + 7 * DAY)}
+      $("#calEvTitle").value = "Standup, renamed";
+      const saving = calSaveSheet(); await wait(200);
+      const asked = $("#calScope").open;
+      if (asked) $("#calScopeOne").click();
+      await saving; await wait(100);
+      return { asked };`);
+    const one = await calSent("PATCH");
+    ok(s.asked, "changing only the title of an event in a series with an end asks this event or all");
+    ok(one.length === 1 && one[0].body.scope === "one" && one[0].body.occurrence === MON + 7 * DAY && !("rrule" in one[0].body), `and "this event only" sends no rule — ${JSON.stringify(one.map((l) => l.body))}`);
+    await fresh();
+    await ev(`${calOpenAt(MON + 7 * DAY)}
+      $("#calEvTitle").value = "Standup, renamed";
+      const saving = calSaveSheet(); await wait(200);
+      $("#calScopeAll").click(); await saving; await wait(100);`);
+    const all = await calSent("PATCH");
+    ok(all.length === 1 && all[0].body.scope === "all" && !("rrule" in all[0].body), `"every event" with the repeat untouched leaves the stored rule alone — ${JSON.stringify(all.map((l) => l.body))}`);
+    await fresh();
+    const c = await ev(`${calOpenAt(MON + 7 * DAY)}
+      $("#calEvCount").value = "5"; $("#calEvCount").dispatchEvent(new Event("change", { bubbles: true }));
+      await calSaveSheet(); await wait(100);
+      return $("#calScope").open;`);
+    const changed = await calSent("PATCH");
+    ok(!c && changed.length === 1 && changed[0].body.scope === "all" && /COUNT=5/.test(changed[0].body.rrule || ""), `a changed repeat still goes to the whole series, with its rule — ${JSON.stringify(changed.map((l) => l.body))}`);
+  });
+
+  await scenario("cal-floating-invite", async () => {
+    // 12:30 with no zone, added from an invitation when there are two calendars to choose from.
+    const wall = Date.UTC(2026, 11, 3, 12, 30);
+    await cdp("Emulation.setTimezoneOverride", { timezoneId: "America/New_York" });
+    try {
+      await fresh({ twoCals: 1 });
+      await ev(`
+        await openMsg("m1", messages[0]); await wait(400);
+        current.invite = { summary: "Lunch", start: { ms: ${wall}, floating: true }, end: { ms: ${wall + 3600_000}, floating: true } };
+        $("#rInvite").insertAdjacentHTML("beforeend", '<button type="button" data-cal-add id="hAdd">Add</button>');
+        $("#hAdd").click(); await wait(400);
+        await calSaveSheet(); await wait(100);`);
+    } finally {
+      await cdp("Emulation.setTimezoneOverride", { timezoneId: "" });
+    }
+    const made = await calSent("POST");
+    ok(made.length === 1 && made[0].body.start === wall && made[0].body.end === wall + 3600_000 && made[0].body.tzid === "", `a floating invitation is saved at the hour it says — ${JSON.stringify(made.map((l) => [l.body.start - wall, l.body.tzid]))}`);
+  });
+
+  await scenario("cal-enter-twice", async () => {
+    await fresh({ calDelay: 600 });
+    const enter = `$("#calEvTitle").dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));`;
+    await ev(`await calLoadCalendars(); calNew(); await wait(150); $("#calEvTitle").value = "Lunch"; ${enter} ${enter} await wait(900);`);
+    ok((await calSent("POST")).length === 1, `Enter pressed twice saves a new event once — ${(await calSent("POST")).length} posts`);
+    await fresh({ calDelay: 600 });
+    await ev(`${calOpenAt(MON + 7 * DAY)}
+      $("#calEvTitle").value = "Standup, renamed"; ${enter} await wait(100); ${enter} await wait(100);
+      $("#calScopeOne").click(); await wait(900);`);
+    ok((await calSent("PATCH")).length === 1, `and an event of a series once, the question asked once — ${(await calSent("PATCH")).length} patches`);
+  });
+
+  await scenario("cal-long-press", async () => {
+    // A finger held on an event at 9:07 and lifted where it was.
+    await fresh({ calOff: 7 });
+    const press = (sel, dy) => `
+      const el = document.querySelector(${JSON.stringify(sel)}); if (!el) throw new Error(${JSON.stringify(`nothing at ${sel}`)});
+      const b = el.getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + Math.min(8, b.height / 2);
+      const pe = (type, yy) => el.dispatchEvent(new PointerEvent(type, { pointerId: 7, pointerType: "touch", isPrimary: true, clientX: x, clientY: yy, bubbles: true }));
+      pe("pointerdown", y); await wait(600);
+      ${dy ? `pe("pointermove", y + ${dy / 2}); pe("pointermove", y + ${dy});` : ""}
+      pe("pointerup", y + ${dy}); await wait(400);`;
+    const show = `switchTab("timeline"); cal.view = "week"; cal.day = calMidnight(new Date(${MON})); calRender(true); await calLoad(); await wait(200);`;
+    const asked = await ev(`${show} ${press(`.cal-ev[data-occ="e1@${MON}"]`, 0)} const asked = $("#calScope").open; if (asked) $("#calScopeOne").click(); await wait(300); return asked;`);
+    const still = await calSent("PATCH");
+    ok(!asked && still.length === 0, `a long press that never moves asks nothing and changes nothing — asked ${asked}, ${JSON.stringify(still.map((l) => l.body.start - MON))}`);
+    await ev(`${show} ${press(`.cal-ev[data-occ="e1@${MON}"]`, 80)} await wait(100); if ($("#calScope").open) $("#calScopeOne").click(); await wait(300);`);
+    const moved = await calSent("PATCH");
+    ok(moved.length === 1 && moved[0].body.start > MON + 7 * 60_000, `a long press that then moves still moves the event — ${JSON.stringify(moved.map((l) => l.body.start - MON))}`);
+    await ev(`closeSheets(); await wait(300); ${show} ${press(`.cal-col`, 0)}`);
+    const made = await ev(`await wait(200); return { up: $("#calEvSheet").classList.contains("up"), head: $("#calEvHead").textContent };`);
+    ok(made.up && made.head === "New event", `a long press on empty time still starts a new event — ${JSON.stringify(made)}`);
+  });
+
+  await scenario("cal-reminder-occurrence", async () => {
+    // The reminder rang, and was snoozed, for the third occurrence.
+    await fresh({ reminder: 1 });
+    const s = await ev(`
+      await openReminders(); await wait(200);
+      document.querySelector('[data-ropen="r1"]').click(); await wait(900);
+      return { occurrence: cal.sheet && cal.sheet.o && cal.sheet.o.occurrence, day: cal.day.getTime(), up: $("#calEvSheet").classList.contains("up") };`);
+    const third = MON + 14 * DAY;
+    ok(s.up && s.occurrence === third, `a reminder opens the occurrence it rang for — ${JSON.stringify({ ...s, want: third })}`);
+    ok(new Date(s.day).toDateString() === new Date(third).toDateString(), "and the calendar shows its day");
+  });
+
   /* ── offline mail ── */
   const setKnob = (q) => fetch(`${APP}/__set?${q}`);
   const dbNames = () => ev(`return (await indexedDB.databases()).map((d) => d.name);`);

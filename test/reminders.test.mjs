@@ -70,8 +70,8 @@ try {
   eq(first.reminders.map((r) => r.ref), ["t1", "m1", "e1"], "soonest first");
   eq(
     first.reminders[0],
-    { id: first.reminders[0].id, kind: "task", ref: "t1", title: "Send invoice", body: "", at: due, fired_at: clock },
-    "a listed reminder carries its kind, ref, title, body, due time and when it fired"
+    { id: first.reminders[0].id, kind: "task", ref: "t1", title: "Send invoice", body: "", at: due, base_at: due, fired_at: clock },
+    "a listed reminder carries its kind, ref, title, body, due time, the time it was set for before any snooze, and when it fired"
   );
   await cron();
   eq(rings, 1, "a later run does not ring again for what has already fired");

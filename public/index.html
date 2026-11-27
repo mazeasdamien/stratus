@@ -12675,7 +12675,7 @@ $("#remindersList").addEventListener("click", async (e) => {
   if (!r) return;
   if (b.dataset.ropen) {
     closeSheets();
-    try { reminderOpeners[r.kind]?.(r.ref); } catch (err) { toast(t("Could not open that")); }
+    try { reminderOpeners[r.kind]?.(r.ref, r); } catch (err) { toast(t("Could not open that")); }
     return;
   }
   const snooze = !!b.dataset.rsnz;
@@ -13448,6 +13448,7 @@ async function calLoad() {
   if (seq !== cal.seq) return; // a later request is the one that counts
   const cd = c && c.ok ? await c.json().catch(() => null) : null;
   const ed = e && e.ok ? await e.json().catch(() => null) : null;
+  if (seq !== cal.seq) return; // and again once the bodies are read
   // A failed read keeps what is drawn, as the timeline's did.
   cal.failed = !(cd && ed);
   if (cd) cal.calendars = calNamed(cd.calendars || []);
@@ -13985,6 +13986,8 @@ function calPointerMove(e) {
     try { $("#calBody").setPointerCapture(d.pid); } catch {}
     if (d.el) d.el.classList.add("dragging");
   }
+  // A hold that goes active and never travels is not a move.
+  if (dist >= 5) d.moved = true;
   calDragUpdate(e.clientX, e.clientY);
   // Near an edge the page scrolls under the drag.
   const box = $("#calBody").getBoundingClientRect();
@@ -14073,7 +14076,7 @@ function calPointerUp(e) {
   // A drag is over; the click that follows it must not open the event.
   cal.suppress = true;
   setTimeout(() => (cal.suppress = false), 0);
-  if (!preview) return;
+  if (!preview || ((d.mode === "move" || d.mode === "days") && !d.moved)) return;
   if (d.mode === "create") calNew({ start: preview.s, end: preview.e });
   else if (d.o) calMoveTo(d.o, preview.s, preview.e);
 }
@@ -14324,6 +14327,8 @@ function calOpenSheet({ ev, o, ws, we, isNew }) {
   calSyncSheet();
   calRemindOptions(allDay, ev.reminderMin);
   cal.sheet.times = calSheetTimes();
+  // The rule the untouched sheet says, which the server may have stored in another order.
+  cal.sheet.rule0 = cal.sheet.times ? calUiToRule(cal.sheet.times.s) : ev.rrule || "";
 
   const roBox = $("#calEvRo");
   roBox.hidden = !ro;
@@ -14337,14 +14342,25 @@ function calOpenSheet({ ev, o, ws, we, isNew }) {
   setTimeout(() => openSheet("#calEvSheet"), 60);
 }
 
+/** One save at a time: Enter and the button both come here, and the scope question waits for an answer. */
+let calSaving = false;
 async function calSaveSheet() {
+  if (calSaving) return;
+  calSaving = true;
+  try {
+    await calSaveSheetNow();
+  } finally {
+    calSaving = false;
+  }
+}
+async function calSaveSheetNow() {
   const sh = cal.sheet;
   const err = (m) => { $("#calEvErr").textContent = m; $("#calEvErr").classList.add("show"); };
   const tm = calSheetTimes();
   if (!tm) return err(t("Pick a start and an end"));
   const allDay = $("#calEvAllDay").checked;
   if (allDay ? tm.e <= tm.s : tm.e < tm.s) return err(t("The event cannot end before it starts"));
-  const floating = sh.ev.tzid === "" && !allDay && !sh.isNew;
+  const floating = sh.ev.tzid === "" && !allDay;
   const stored = (d) => (allDay ? Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) : floating ? Date.UTC(d.getFullYear(), d.getMonth(), d.getDate(), d.getHours(), d.getMinutes()) : d.getTime());
   const rule = calUiToRule(tm.s);
   const remind = $("#calEvRemind").value === "" ? null : Number($("#calEvRemind").value);
@@ -14357,15 +14373,17 @@ async function calSaveSheet() {
   if (!sh.isNew) {
     path = `/api/calendar/events/${encodeURIComponent(sh.ev.id)}`;
     method = "PATCH";
+    // An untouched repeat is not sent, so the rule is kept as the server stored it.
+    const repeatChanged = rule !== sh.rule0;
+    const repeat = repeatChanged ? { rrule: rule } : {};
     if (sh.ev.recurring) {
       // Changing the repeat only makes sense for the whole series.
-      const repeatChanged = rule !== (sh.ev.rrule || "");
       const scope = repeatChanged || remind !== sh.ev.reminderMin
         ? "all"
         : await calAskScope(t("Change a repeating event"), t("Change this event only, or every event in the series?"));
       if (!scope) return;
-      Object.assign(body, scope === "one" ? { scope, occurrence: sh.o ? sh.o.occurrence : sh.ev.recurrenceId ?? sh.ev.start } : { scope, from: sh.start, rrule: rule, reminderMin: remind });
-    } else Object.assign(body, { rrule: rule, reminderMin: remind });
+      Object.assign(body, scope === "one" ? { scope, occurrence: sh.o ? sh.o.occurrence : sh.ev.recurrenceId ?? sh.ev.start } : { scope, from: sh.start, ...repeat, reminderMin: remind });
+    } else Object.assign(body, { ...repeat, reminderMin: remind });
   } else Object.assign(body, { rrule: rule, reminderMin: remind });
   $("#calEvSave").disabled = true;
   const r = await calReq(path, method, body);
@@ -14646,17 +14664,34 @@ function calHide() {
   clearInterval(cal.timer);
 }
 // The poll that redraws the timeline (renderTimeline) must not undo a drag in progress.
-reminderOpeners.event = async (id) => {
+reminderOpeners.event = async (id, rem) => {
   switchTab("timeline");
   const r = await calReq(`/api/calendar/events/${encodeURIComponent(id)}`, "GET");
   if (!r.ok) return toast(r.data.error ? tw(r.data.error) : t("That event is gone"));
   const ev = r.data.event;
-  const o = calPrep({ ...ev, eventId: ev.id, occurrence: ev.recurring ? ev.start : null, readOnly: ev.readOnly, id: ev.id });
+  const o = (ev.recurring && rem && (await calReminded(ev, rem))) || calPrep({ ...ev, eventId: ev.id, occurrence: ev.recurring ? ev.start : null, readOnly: ev.readOnly, id: ev.id });
   cal.day = calMidnight(o.ws);
   calRender(true);
   calLoad();
   calOpenSheet({ ev, o, ws: o.ws, we: o.we, isNew: false });
 };
+/**
+ * The occurrence of a series a reminder rang for: the one starting nearest its
+ * lead after the time the reminder was set for (base_at, which a snooze does
+ * not move). Else the series' soonest occurrence to come; else null.
+ */
+async function calReminded(ev, rem) {
+  const occ = async (from, to) => {
+    const res = await api(`/api/calendar/events?from=${Math.round(from)}&to=${Math.round(to)}`).catch(() => null);
+    const d = res && res.ok ? await res.json().catch(() => null) : null;
+    return ((d && d.events) || []).filter((o) => o.eventId === ev.id).map(calPrep);
+  };
+  const at = (rem.base_at ?? rem.at) + (ev.reminderMin || 0) * 60_000;
+  const near = (await occ(at - 2 * CAL_DAY, at + 2 * CAL_DAY)).sort((a, b) => Math.abs(a.start - at) - Math.abs(b.start - at));
+  if (near.length) return near[0];
+  const now = Date.now();
+  return (await occ(now, now + 60 * CAL_DAY)).sort((a, b) => a.start - b.start)[0] || null;
+}
 
 /** "Add to calendar" on an invitation: one local calendar takes it at once, with Undo; several ask which. */
 $("#rInvite").addEventListener("click", async (e) => {

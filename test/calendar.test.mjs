@@ -172,6 +172,20 @@ try {
   eq((await call("DELETE", `/api/calendar/events/${standup.id}`)).status, 200, "a series is deleted whole");
   eq([(await window(...win)).length, DB.raw.prepare("SELECT COUNT(*) AS n FROM cal_events").get().n], [0, 0], "with its edits");
 
+  // An edited occurrence is read with its series' reminder, which "every
+  // event" saved from it sends back; and words changed for the whole series,
+  // with the rule left out, keep the edited occurrences.
+  const yoga = (await call("POST", "/api/calendar/events", {
+    calendarId: cal, summary: "Yoga", start: parisWinter(23, 18), end: parisWinter(23, 19), tzid: "Europe/Paris", rrule: "FREQ=WEEKLY;BYDAY=MO;COUNT=10", reminderMin: 30,
+  })).body.event;
+  const yogaOcc = await window(...win);
+  await call("PATCH", `/api/calendar/events/${yoga.id}`, { scope: "one", occurrence: yogaOcc[1].start, summary: "Yoga (late)", start: yogaOcc[1].start + 3600_000, end: yogaOcc[1].end + 3600_000 });
+  const yogaEdit = (await call("GET", `/api/calendar/events/${(await window(...win))[1].eventId}`)).body.event;
+  eq([yogaEdit.recurrenceId, yogaEdit.rrule, yogaEdit.reminderMin], [yogaOcc[1].start, row(yoga.id).rrule, 30], "an edited occurrence reads with its series' rule and reminder");
+  await call("PATCH", `/api/calendar/events/${yoga.id}`, { scope: "all", from: yogaOcc[0].start, start: yogaOcc[0].start, end: yogaOcc[0].end, summary: "Yoga class", reminderMin: 30 });
+  eq((await window(...win)).map((o) => o.summary), ["Yoga class", "Yoga (late)", "Yoga class"], "a change to the whole series that leaves the rule out keeps its edited occurrences");
+  await call("DELETE", `/api/calendar/events/${yoga.id}`);
+
   // A plain event that starts repeating, and a rule that starts after the day it was given.
   const plain = (await call("POST", "/api/calendar/events", { calendarId: cal, summary: "Gym", start: utc(2026, 3, 23, 7), end: utc(2026, 3, 23, 8), tzid: "UTC" })).body.event;
   const gym = await call("PATCH", `/api/calendar/events/${plain.id}`, { rrule: "FREQ=WEEKLY;BYDAY=TU,TH;COUNT=3" });

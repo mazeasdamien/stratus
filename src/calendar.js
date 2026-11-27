@@ -1068,8 +1068,12 @@ async function api(request, env, path) {
       const row = await getEvent(env, id);
       if (!row) return bad(ui("No such event"), 404);
       const event = eventOf(row, await getCalendar(env, row.calendar_id));
-      // An edited occurrence has no rule of its own; the sheet shows its series'.
-      if (row.recurrence_id !== null) event.rrule = (await masterOf(env, row))?.rrule ?? "";
+      // An edited occurrence has no rule or reminder of its own; the sheet shows its series'.
+      if (row.recurrence_id !== null) {
+        const master = await masterOf(env, row);
+        event.rrule = master?.rrule ?? "";
+        event.reminderMin = master ? master.reminder_min : null;
+      }
       return json({ event });
     }
     if (method === "PATCH") return patchEvent(env, id, await request.json().catch(() => ({})));
