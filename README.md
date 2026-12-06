@@ -4,6 +4,8 @@ Your iCloud mailbox as a PWA, on one Cloudflare Worker — with Claude to help y
 
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/mazeasdamien/stratus)
 
+![Stratus inbox, calendar invite, and Claude thread summary](docs/screenshots/inbox.png)
+
 ## Setup
 
 1. **Deploy** with the button (give each secret a different long random string, and keep `BOOTSTRAP_KEY`), or:
@@ -26,6 +28,41 @@ Optional: a custom domain (dashboard → Domains & Routes), an Anthropic key for
 **In and out.** `.eml` and `.mbox` for mail, `.ics` for calendars, `.vcf` for contacts · PDF, zip, nightly backup.
 
 **Also.** Claude: Fix, Improve, replies, thread summaries · Web Push · offline reading on the devices that turn it on (Settings → Offline). Press `?` for the shortcuts.
+
+## Screenshots
+
+| Dark mode & SenderGuard | Composer, aliases & Claude |
+| --- | --- |
+| ![Dark mode with brand impersonation warning](docs/screenshots/dark-security.png) | ![Compose with custom-domain alias, signature, follow-up, and Claude](docs/screenshots/compose-ai.png) |
+
+| Calendar | Tasks linked to mail |
+| --- | --- |
+| ![Built-in Calendar month view](docs/screenshots/calendar.png) | ![Tasks grouped by due date beside linked message](docs/screenshots/tasks.png) |
+
+<details>
+<summary>More views (SendGuard, search operators, rules, contacts, reminders, signatures, import/export, RTL &amp; winmail.dat, settings, mobile PWA)</summary>
+
+| SendGuard look-alike check | Search operators |
+| --- | --- |
+| ![SendGuard typo warning](docs/screenshots/sendguard.png) | ![Search with operators and reference sheet](docs/screenshots/search.png) |
+
+| Automated rules | People & vCard |
+| --- | --- |
+| ![Rules sheet](docs/screenshots/rules.png) | ![People address book and contact card](docs/screenshots/people.png) |
+
+| Unified reminders | Per-address signatures |
+| --- | --- |
+| ![Reminders for events, tasks, and follow-ups](docs/screenshots/reminders.png) | ![Signatures per sending address](docs/screenshots/signatures.png) |
+
+| Outlook `winmail.dat` & RTL | Import & export (`.eml` / `.mbox`) |
+| --- | --- |
+| ![TNEF attachment extraction and RTL messages](docs/screenshots/reading-tnef-rtl.png) | ![Import and export sheet](docs/screenshots/import-export.png) |
+
+| Settings & Claude model picker | Mobile PWA (French, dark mode) |
+| --- | --- |
+| ![Writing settings and Claude model picker](docs/screenshots/settings.png) | <img src="docs/screenshots/mobile-dark-fr.png" alt="Mobile PWA in French and dark mode" width="260"> |
+
+</details>
 
 ## How it works
 

@@ -33,7 +33,7 @@ import { SYNC_PER_RUN, json, keepHost, learnHost, recallHost, ui } from "./util.
  * edit, and the page, this file and the service worker all agree on it or the
  * deploy never starts.
  */
-const CLIENT_SHELL = "v90";
+const CLIENT_SHELL = "v91";
 
 /**
  * One activation key, three ways in.

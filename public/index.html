@@ -273,11 +273,11 @@ main{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior
    carry before categories had names. Colour never stands alone: every chip
    carries the name. */
 :root{--cat0:#e5484d;--cat1:#f2891c;--cat2:#e3b10b;--cat3:#2f9e5b;--cat4:#2f7fe0;--cat5:#8e4ec6;--cat6:#d6409f;--cat7:#12a594;--cat8:#a07553;--cat9:#7b7f8a}
-.cat{--cl:var(--cat0);display:inline-flex;align-items:center;gap:5px;max-width:100%;height:19px;padding:0 8px 0 6px;
-  border-radius:999px;font-size:11px;font-weight:550;line-height:1;color:var(--t1);white-space:nowrap;
+.cat{--cl:var(--cat0);display:inline-flex;align-items:center;gap:5px;max-width:100%;height:21px;padding:0 9px 0 7px;
+  border-radius:999px;font-size:11px;font-weight:550;line-height:1.3;color:var(--t1);white-space:nowrap;
   background:color-mix(in srgb,var(--cl) 15%,transparent);border:1px solid color-mix(in srgb,var(--cl) 40%,transparent)}
 .cat::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--cl);flex:none}
-.cat span{overflow:hidden;text-overflow:ellipsis}
+.cat span{overflow:hidden;text-overflow:ellipsis;padding:1px 0}
 .cats{display:flex;flex-wrap:nowrap;gap:4px;margin-top:5px;overflow:hidden}
 .cats .cat{flex:0 1 auto;min-width:0}
 .cats .more{font-size:11px;color:var(--t3);align-self:center;flex:none}
@@ -289,7 +289,7 @@ main{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior
 /* What the reader says about the message under its header. */
 .rcats{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}
 .rcats[hidden]{display:none}
-.tagchip{display:inline-flex;align-items:center;gap:4px;height:19px;padding:0 8px;border-radius:999px;font-size:11px;font-weight:550;
+.tagchip{display:inline-flex;align-items:center;gap:4px;height:21px;padding:0 9px;border-radius:999px;font-size:11px;font-weight:550;line-height:1.3;
   color:var(--t2);border:1px solid var(--line-strong)}
 .tagchip.hi{color:var(--red);border-color:color-mix(in srgb,var(--red) 45%,transparent)}
 #rPin.on{color:var(--acc)}
@@ -570,8 +570,8 @@ body.composing:not(.overlay) #scrim{opacity:0;pointer-events:none}
 .fromrow .chips{margin-bottom:0;flex:1;min-width:0}
 /* Signatures: the picker under From, and the sheet's rows and editor. */
 .sigrow{margin-bottom:6px;align-items:center}
-.sigrow select{flex:1;min-width:0;max-width:260px;height:30px;padding:0 10px;border-radius:999px;background:var(--fill);
-  color:var(--t1);border:0;font-size:13px}
+.sigrow select{flex:1;min-width:0;max-width:240px;height:32px;padding:0 12px;border-radius:999px;background:var(--elev);
+  color:var(--t1);border:1px solid var(--line);font-size:13px;font-weight:500}
 .sgrow{display:flex;align-items:center;gap:8px;min-height:46px;border-bottom:1px solid var(--line)}
 .sgrow:last-of-type{border-bottom:0}
 .sgrow .grow{flex:1;min-width:0}
@@ -600,22 +600,32 @@ body.composing:not(.overlay) #scrim{opacity:0;pointer-events:none}
 .keys kbd{font:600 12px/1 ui-monospace,SFMono-Regular,Menlo,monospace;padding:3px 6px;border-radius:5px;
   border:1px solid var(--line-strong);background:var(--elev);color:var(--t1)}
 .rbar .menuonly{display:none}
-#rInvite{flex:none;padding:12px 16px;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:6px;
+#rInvite{flex:none;padding:13px 16px;border-bottom:1px solid var(--line);border-left:3px solid var(--acc);display:flex;flex-direction:column;gap:5px;
   background:color-mix(in srgb,var(--acc) 5%,var(--bg))}
 #rInvite[hidden]{display:none}
-#rInvite .it{font-weight:650;color:var(--t1);font-size:var(--t-l,15px)}
-#rInvite .iw{color:var(--t1);font-size:var(--t-m)}
+#rInvite .it{font-weight:650;color:var(--t1);font-size:var(--t-l,15px);letter-spacing:-.01em}
+#rInvite .iw{color:var(--t1);font-size:var(--t-m);font-weight:500}
 #rInvite .im{color:var(--t2);font-size:var(--t-s,12px);overflow-wrap:anywhere}
-#rInvite .ia{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}
+#rInvite .ia{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;align-items:center}
+#rInvite .ia button,#rInvite .ia a{display:inline-flex;align-items:center;justify-content:center;gap:5px;
+  min-height:32px;padding:0 13px;border-radius:999px;border:1px solid var(--line-strong);
+  background:var(--bg);color:var(--t1);font-size:12.5px;font-weight:550;text-decoration:none;
+  transition:background .12s,border-color .12s,color .12s}
+#rInvite .ia button:hover,#rInvite .ia a:hover{background:var(--elev);border-color:color-mix(in srgb,var(--acc) 40%,var(--line-strong))}
+#rInvite .ia a[target="_blank"]{color:var(--acc);border-color:color-mix(in srgb,var(--acc) 35%,transparent);
+  background:color-mix(in srgb,var(--acc) 10%,var(--bg));font-weight:600}
+#rInvite .ia a[target="_blank"]:hover{background:color-mix(in srgb,var(--acc) 17%,var(--bg))}
 /* --on-acc rather than white, here and on the timeline's buttons: white on
    the dark theme's accent was 2.6:1. */
 #rInvite .ia button[aria-pressed="true"]{background:var(--acc);color:var(--on-acc);border-color:var(--acc)}
 #rInvite.cancelled .it{text-decoration:line-through;color:var(--t2)}
-#rSummary{flex:none;display:flex;gap:8px;align-items:flex-start;padding:10px 16px;border-bottom:1px solid var(--line);
-  background:color-mix(in srgb,var(--acc) 7%,var(--bg))}
+#rSummary{flex:none;display:flex;gap:10px;align-items:flex-start;padding:12px 16px;border-bottom:1px solid var(--line);
+  border-left:3px solid color-mix(in srgb,var(--acc) 65%,#8e4ec6);
+  background:color-mix(in srgb,var(--acc) 4%,var(--elev))}
 #rSummary[hidden]{display:none}
-#rSummary .sumtxt{flex:1;min-width:0;font-size:var(--t-m);line-height:1.45;color:var(--t1);white-space:pre-wrap;overflow-wrap:anywhere}
-#rSummary .ghost{flex:none;min-height:28px;padding:0 8px}
+#rSummary .sumtxt{flex:1;min-width:0;font-size:var(--t-m);line-height:1.5;color:var(--t1);white-space:pre-wrap;overflow-wrap:anywhere}
+#rSummary .ghost{flex:none;width:28px;height:28px;min-height:28px;padding:0;border-radius:50%;color:var(--t3)}
+#rSummary .ghost:hover{background:var(--press2);color:var(--t1)}
 /* A sender warning: the red the app already uses for what needs a look, tinted
    rather than solid so it reads as a notice and not as an error. */
 #rWarn{flex:none;display:flex;gap:10px;align-items:flex-start;padding:10px 16px;border-bottom:1px solid var(--line);
@@ -1487,6 +1497,9 @@ body.selmode .rowwrap .row{touch-action:pan-y}
 .setnav .pill{height:32px}
 .setsec{display:none}
 .setsec.on{display:block}
+.setsec .ghost{border:1px solid var(--line-strong);background:var(--bg);color:var(--t1);font-weight:550;
+  border-radius:var(--r);min-height:38px;transition:background .12s,border-color .12s}
+.setsec .ghost:hover{background:var(--elev);border-color:color-mix(in srgb,var(--acc) 35%,var(--line-strong))}
 /* Repair is a tool you use once, not a setting. It lives under Accounts as a
    disclosure so it stops sitting between "Blocked senders" and "Appearance"
    looking like something to press every week. */
@@ -1882,8 +1895,11 @@ header::before{-webkit-backdrop-filter:none;backdrop-filter:none;-webkit-mask-im
 #peopleView{padding-bottom:40px}
 .pp-tools{display:flex;gap:8px;align-items:center;padding:6px 16px 0}
 .pp-tools .field{flex:1;margin-bottom:0}
-.pp-sub{display:flex;gap:4px;padding:6px 10px 2px;flex-wrap:wrap;align-items:center}
-.pp-sub .ghost{display:inline-flex;align-items:center;min-height:36px;text-decoration:none}
+.pp-sub{display:flex;gap:6px;padding:8px 16px 4px;flex-wrap:wrap;align-items:center}
+.pp-sub .ghost{display:inline-flex;align-items:center;min-height:32px;padding:0 12px;border-radius:999px;
+  border:1px solid var(--line);background:var(--elev);color:var(--t1);font-size:12.5px;font-weight:550;text-decoration:none;
+  transition:background .12s,border-color .12s}
+.pp-sub .ghost:hover{background:var(--press2);border-color:var(--line-strong)}
 #ppResult{margin:6px 16px 4px;padding:9px 12px;border-radius:var(--r);border:1px solid var(--line);
   background:color-mix(in srgb,var(--acc) 9%,var(--elev));font-size:13px;line-height:1.4;display:flex;gap:10px;align-items:center}
 #ppResult.bad{background:color-mix(in srgb,var(--red) 10%,var(--elev))}
@@ -1969,8 +1985,8 @@ body.composing #peopleCard{display:none}
    it is also a word, a heavier edge and a different icon. */
 #rFollowUp.on{color:var(--acc)}
 #rFollowUp.over{color:var(--red);border-color:color-mix(in srgb,var(--red) 55%,transparent)}
-.fu-banner{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;margin-top:8px;padding:6px 6px 6px 10px;
-  border:1px solid var(--line-strong);border-radius:var(--r-s);font-size:12.5px;line-height:1.4;color:var(--t2)}
+.fu-banner{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;margin-top:8px;padding:6px 8px 6px 12px;
+  border:1px solid var(--line-strong);border-radius:var(--r);background:var(--elev);font-size:12.5px;line-height:1.4;color:var(--t2)}
 .fu-banner[hidden]{display:none}
 .fu-banner svg{flex:none}
 .fu-banner .grow{flex:1 1 120px;min-width:0}
@@ -1979,8 +1995,8 @@ body.composing #peopleCard{display:none}
 .fu-banner.over svg,.fu-banner.over b{color:var(--red)}
 .fu-banner .ghost{min-height:30px;background:color-mix(in srgb,var(--t1) 9%,transparent);color:var(--t1)}
 .fu-line{margin-top:4px}
-.fu-chip{display:inline-flex;align-items:center;gap:4px;max-width:100%;height:19px;padding:0 8px;border-radius:999px;
-  font-size:11px;font-weight:550;color:var(--t2);border:1px solid var(--line-strong);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fu-chip{display:inline-flex;align-items:center;gap:4px;max-width:100%;height:21px;padding:0 9px;border-radius:999px;
+  font-size:11px;font-weight:550;line-height:1.3;color:var(--t2);border:1px solid var(--line-strong);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .fu-chip svg{flex:none}
 .fu-chip.over{color:var(--red);font-weight:650;border-width:2px;border-color:color-mix(in srgb,var(--red) 60%,transparent)}
 .fu-days{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
@@ -3324,7 +3340,7 @@ function busy(delta) {
  * Which build this page is. Matches SHELL in sw.js and CLIENT_SHELL in the
  * Worker; every API call says it, and every reply says what it should be.
  */
-const CLIENT = "v90";
+const CLIENT = "v91";
 
 /**
  * How long a request may go unanswered before it is given up on.
@@ -4908,10 +4924,11 @@ function frameDoc(body, images) {
 ${frameCsp(images)}
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <base target="_blank">
-<style>body{margin:14px;font:15px/1.5 -apple-system,Segoe UI,system-ui,sans-serif;color:#111;background:#fff;word-break:break-word}
-body:not(:has(table,center)){max-width:62ch}
+<style>body{margin:18px 20px;font:15px/1.58 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",system-ui,sans-serif;color:#16161a;background:#fff;word-break:break-word}
+body:not(:has(table,center)){max-width:64ch}
+p{margin:0 0 .9em}p:last-child{margin-bottom:0}
 blockquote{margin:.8em 0;padding:0 0 0 12px;border-left:2px solid #d5d5dc;color:#5b5b66}
-img{max-width:100%;height:auto}a{color:#1a63c9}${themed}</style></head><body>${body}</body></html>`;
+img{max-width:100%;height:auto}a{color:#1f6fd0}${themed}</style></head><body>${body}</body></html>`;
 }
 
 /**
