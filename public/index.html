@@ -25,36 +25,30 @@
      before a single author rule runs. Without it a dark theme still paints
      white scrollbars and a light system paints dark ones. */
   color-scheme:light;
-  --bg:#ffffff; --elev:#f4f4f7; --elev2:#e9e9ef;
-  --line:rgba(0,0,0,.08); --line-strong:rgba(0,0,0,.15);
+  --bg:#ffffff; --sidebar:#f8f8fa; --elev:#f3f3f6; --elev2:#eaeaef;
+  --line:rgba(0,0,0,.075); --line-strong:rgba(0,0,0,.13);
   /* --t3 carries .snip, .when, .meta and every placeholder. #8a8a95 on white
      was 3.4:1 — legible until you need it. #6b6b75 is 5:1 and still reads as
      the quiet tier, not as body text. */
-  --t1:#16161a; --t2:#5b5b66; --t3:#6b6b75;
+  --t1:#111114; --t2:#52525b; --t3:#6b6b75;
   /* Darker blue than the dark theme's: #5aa7f0 on white fails contrast. */
   --acc:#1f6fd0; --red:#c8352f; --on-acc:#ffffff;
   /* What is written on a red surface, as --on-acc is for the accent. White
      here; the dark theme's red is a light one, and white on it was 3.2:1. */
   --on-red:#ffffff;
-  --press:rgba(0,0,0,.045); --press2:#dedee6;
-  --glass:rgba(255,255,255,.97); --sheet:#ffffff; --input:#ffffff;
+  --press:rgba(0,0,0,.04); --press2:#e4e4eb;
+  --glass:rgba(255,255,255,.98); --sheet:#ffffff; --input:#ffffff;
   /* The toast inverts against the page, so its tokens flip with the theme. */
-  --toast-bg:rgba(22,22,26,.96); --toast-fg:#f4f4f5; --undo:#7fbcff;
-  --shadow:rgba(0,0,0,.16);
-  /* Three radii, used on purpose: --r-s for things that are nearly square
-     (caps, chips), --r for anything you press, --r-l for panels and cards. */
-  --r-s:8px; --r:12px; --r-l:22px;
-  /* Liquid glass. A fill thin enough to show what is behind it, a sheen that
-     catches the light along the top, a rim one pixel bright, an edge one pixel
-     dark, and a shadow that lifts the piece off whatever it floats over.
-     --g-fill-strong is for glass that text sits on: a sheet, a dialog. It is
-     opaque. There is no blur behind it, so at 97% the words of the page
-     underneath showed through the words of the sheet, faint but readable. */
-  --g-fill:rgba(255,255,255,.88); --g-fill-strong:#fafafc;
-  --g-sheen:rgba(255,255,255,.55); --g-rim:rgba(255,255,255,.9); --g-edge:rgba(20,20,40,.09);
-  --g-shade:0 1px 2px rgba(20,20,40,.05),0 10px 30px rgba(20,20,40,.11);
-  /* iOS's tertiary fill: the grey a control sits in when it is not glass. */
-  --fill:rgba(118,118,128,.12);
+  --toast-bg:rgba(17,17,20,.96); --toast-fg:#f4f4f5; --undo:#7fbcff;
+  --shadow:rgba(0,0,0,.12);
+  /* Three radii, used on purpose: --r-s for chips and icon buttons,
+     --r for inputs/buttons/cards, --r-l for overlays and dialogs. */
+  --r-s:6px; --r:8px; --r-l:14px;
+  --g-fill:#ffffff; --g-fill-strong:#ffffff;
+  --g-sheen:transparent; --g-rim:transparent; --g-edge:rgba(0,0,0,.09);
+  --g-shade:0 8px 28px rgba(0,0,0,.1);
+  /* iOS's tertiary fill: the grey a control sits in. */
+  --fill:rgba(118,118,128,.1);
   /* Spacing scale. Stops the drift between 10, 11, 12 and 13px gutters that
      had grown up one component at a time. */
   --s1:4px; --s2:8px; --s3:12px; --s4:16px; --s5:24px; --s6:32px;
@@ -70,38 +64,38 @@
 @media (prefers-color-scheme: dark){
   :root:not([data-theme="light"]){
     color-scheme:dark;
-    --bg:#09090b; --elev:#141417; --elev2:#1d1d21;
-    --line:rgba(255,255,255,.075); --line-strong:rgba(255,255,255,.13);
+    --bg:#0c0c0f; --sidebar:#111115; --elev:#17171c; --elev2:#202026;
+    --line:rgba(255,255,255,.08); --line-strong:rgba(255,255,255,.14);
     /* --t3 was #56565e on #09090b: 2.75:1. Lifted to #7c7c86 (5:1) so the
        quiet tier is still readable rather than decorative. */
-    --t1:#f4f4f5; --t2:#8b8b93; --t3:#7c7c86;
+    --t1:#f4f4f6; --t2:#94949e; --t3:#7c7c86;
     --acc:#5aa7f0; --red:#f2615c; --on-acc:#06121f;
     /* Near-black on the light red, 6:1, the way --on-acc is on the blue. */
     --on-red:#1f0605;
-    --press:rgba(255,255,255,.045); --press2:#2a2a30;
-      --glass:rgba(24,24,28,.97); --sheet:#17171b; --input:#0e0e11;
+    --press:rgba(255,255,255,.045); --press2:#282830;
+    --glass:rgba(18,18,22,.98); --sheet:#141418; --input:#0e0e12;
     --toast-bg:rgba(240,240,245,.96); --toast-fg:#101014; --undo:#0a58c2;
-    --shadow:rgba(0,0,0,.4);
-    --g-fill:rgba(46,46,52,.86); --g-fill-strong:#1c1c20;
-    --g-sheen:rgba(255,255,255,.07); --g-rim:rgba(255,255,255,.17); --g-edge:rgba(0,0,0,.55);
-    --g-shade:0 1px 2px rgba(0,0,0,.35),0 12px 34px rgba(0,0,0,.5);
-    --fill:rgba(118,118,128,.24);
+    --shadow:rgba(0,0,0,.45);
+    --g-fill:#17171c; --g-fill-strong:#141418;
+    --g-sheen:transparent; --g-rim:transparent; --g-edge:rgba(255,255,255,.11);
+    --g-shade:0 10px 34px rgba(0,0,0,.5);
+    --fill:rgba(118,118,128,.2);
   }
 }
 :root[data-theme="dark"]{
   color-scheme:dark;
-  --bg:#09090b; --elev:#141417; --elev2:#1d1d21;
-  --line:rgba(255,255,255,.075); --line-strong:rgba(255,255,255,.13);
-  --t1:#f4f4f5; --t2:#8b8b93; --t3:#7c7c86;
+  --bg:#0c0c0f; --sidebar:#111115; --elev:#17171c; --elev2:#202026;
+  --line:rgba(255,255,255,.08); --line-strong:rgba(255,255,255,.14);
+  --t1:#f4f4f6; --t2:#94949e; --t3:#7c7c86;
   --acc:#5aa7f0; --red:#f2615c; --on-acc:#06121f; --on-red:#1f0605;
-  --press:rgba(255,255,255,.045); --press2:#2a2a30;
-  --glass:rgba(24,24,28,.97); --sheet:#17171b; --input:#0e0e11;
+  --press:rgba(255,255,255,.045); --press2:#282830;
+  --glass:rgba(18,18,22,.98); --sheet:#141418; --input:#0e0e12;
   --toast-bg:rgba(240,240,245,.96); --toast-fg:#101014; --undo:#0a58c2;
-  --shadow:rgba(0,0,0,.4);
-  --g-fill:rgba(46,46,52,.86); --g-fill-strong:#1c1c20;
-  --g-sheen:rgba(255,255,255,.07); --g-rim:rgba(255,255,255,.17); --g-edge:rgba(0,0,0,.55);
-  --g-shade:0 1px 2px rgba(0,0,0,.35),0 12px 34px rgba(0,0,0,.5);
-  --fill:rgba(118,118,128,.24);
+  --shadow:rgba(0,0,0,.45);
+  --g-fill:#17171c; --g-fill-strong:#141418;
+  --g-sheen:transparent; --g-rim:transparent; --g-edge:rgba(255,255,255,.11);
+  --g-shade:0 10px 34px rgba(0,0,0,.5);
+  --fill:rgba(118,118,128,.2);
 }
 /* Motion is decoration. Turning it off must never cost information, so the
    spinner's rotation is the one thing that stays — it is the only thing that
@@ -148,10 +142,9 @@ svg{display:block;flex:none}
    inherited nothing and rendered as a bare digit sitting next to the total.
    Two plain numbers side by side say nothing; this one is meant to be seen
    from across the room, hence the halo as well as the fill. */
-.n{display:inline-block;font-size:10.5px;font-weight:700;font-variant-numeric:tabular-nums;
-  color:var(--on-acc);background:var(--acc);border-radius:9px;
-  min-width:18px;height:18px;line-height:18px;text-align:center;padding:0 5px;flex:none;
-  box-shadow:0 0 0 2px color-mix(in srgb,var(--acc) 20%,transparent)}
+.n{display:inline-block;font-size:11px;font-weight:650;font-variant-numeric:tabular-nums;
+  color:var(--on-acc);background:var(--acc);border-radius:6px;
+  min-width:18px;height:18px;line-height:18px;text-align:center;padding:0 5px;flex:none}
 /* "There is new mail, just not in the folder you are looking at." A count
    would be a second number competing with the one on the button. */
 .newdot{width:8px;height:8px;border-radius:50%;background:var(--acc);flex:none;
@@ -273,10 +266,10 @@ main{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior
    carry before categories had names. Colour never stands alone: every chip
    carries the name. */
 :root{--cat0:#e5484d;--cat1:#f2891c;--cat2:#e3b10b;--cat3:#2f9e5b;--cat4:#2f7fe0;--cat5:#8e4ec6;--cat6:#d6409f;--cat7:#12a594;--cat8:#a07553;--cat9:#7b7f8a}
-.cat{--cl:var(--cat0);display:inline-flex;align-items:center;gap:5px;max-width:100%;height:21px;padding:0 9px 0 7px;
-  border-radius:999px;font-size:11px;font-weight:550;line-height:1.3;color:var(--t1);white-space:nowrap;
-  background:color-mix(in srgb,var(--cl) 15%,transparent);border:1px solid color-mix(in srgb,var(--cl) 40%,transparent)}
-.cat::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--cl);flex:none}
+.cat{--cl:var(--cat0);display:inline-flex;align-items:center;gap:5px;max-width:100%;height:20px;padding:0 7px 0 6px;
+  border-radius:5px;font-size:11px;font-weight:500;line-height:1.3;color:var(--t1);white-space:nowrap;
+  background:color-mix(in srgb,var(--cl) 12%,transparent);border:1px solid color-mix(in srgb,var(--cl) 22%,transparent)}
+.cat::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--cl);flex:none}
 .cat span{overflow:hidden;text-overflow:ellipsis;padding:1px 0}
 .cats{display:flex;flex-wrap:nowrap;gap:4px;margin-top:5px;overflow:hidden}
 .cats .cat{flex:0 1 auto;min-width:0}
@@ -289,8 +282,8 @@ main{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior
 /* What the reader says about the message under its header. */
 .rcats{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}
 .rcats[hidden]{display:none}
-.tagchip{display:inline-flex;align-items:center;gap:4px;height:21px;padding:0 9px;border-radius:999px;font-size:11px;font-weight:550;line-height:1.3;
-  color:var(--t2);border:1px solid var(--line-strong)}
+.tagchip{display:inline-flex;align-items:center;gap:4px;height:20px;padding:0 7px;border-radius:5px;font-size:11px;font-weight:500;line-height:1.3;
+  color:var(--t2);background:var(--elev);border:1px solid var(--line)}
 .tagchip.hi{color:var(--red);border-color:color-mix(in srgb,var(--red) 45%,transparent)}
 #rPin.on{color:var(--acc)}
 #rPin.on svg{fill:currentColor}
@@ -344,9 +337,9 @@ main{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior
 #reader{position:fixed;inset:0;z-index:40;background:var(--bg);display:flex;flex-direction:column;
   transform:translateX(103%);transition:transform .3s cubic-bezier(.32,.72,0,1)}
 #reader.up{transform:translateX(0)}
-.rhead{flex:none;padding:calc(var(--sat) + 10px) 16px 10px;border-bottom:1px solid var(--line);display:flex;gap:10px;align-items:center}
-.rhead .mi-info{min-width:0}
-.rsubj{font-size:16px;font-weight:600;letter-spacing:-.011em;line-height:1.3;user-select:text;-webkit-user-select:text}
+.rhead{flex:none;padding:16px 24px 12px;border-bottom:1px solid var(--line);display:flex;gap:10px;align-items:flex-start}
+.rhead .mi-info{min-width:0;flex:1}
+.rsubj{font-size:18px;font-weight:650;letter-spacing:-.018em;line-height:1.3;user-select:text;-webkit-user-select:text}
 /* The open message settles in rather than snapping onto the pane: a short
    fade and lift on the header, so opening a row feels like the reader
    arrived rather than jumped. Replay is handled by the .settle class. */
@@ -389,15 +382,16 @@ main{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior
 /* 9px above would reach into the recipients' line and take its taps. */
 #rScope::after{inset:-2px 0 -9px}
 @container (min-width:640px){
-  .rhead .mi-info{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:10px}
+  .rhead .mi-info{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:12px;align-items:start}
   /* Placed by name. Left to find their own cell, the meta takes the chip's
      column on a message that has no chip. */
   .rsubj,#rMeta{grid-column:1}
-  #rMeta{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:.4em;margin-top:3px}
+  #rCats,#rFollow{grid-column:1 / -1}
+  #rMeta{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:.4em;margin-top:4px}
   .rm1{flex:none;max-width:100%;margin-top:0}
   .rm1::after{content:" ·"}
   .rto{flex:1 1 12em}
-  #rScope{grid-column:2;grid-row:1 / span 2;margin:0}
+  #rScope{grid-column:2;grid-row:1 / span 2;margin:0;justify-self:end;align-self:start}
   #rScope::after{inset:-9px 0}
 }
 /* The sender is a control, not a label: tapping it opens everything the line
@@ -600,36 +594,37 @@ body.composing:not(.overlay) #scrim{opacity:0;pointer-events:none}
 .keys kbd{font:600 12px/1 ui-monospace,SFMono-Regular,Menlo,monospace;padding:3px 6px;border-radius:5px;
   border:1px solid var(--line-strong);background:var(--elev);color:var(--t1)}
 .rbar .menuonly{display:none}
-#rInvite{flex:none;padding:13px 16px;border-bottom:1px solid var(--line);border-left:3px solid var(--acc);display:flex;flex-direction:column;gap:5px;
-  background:color-mix(in srgb,var(--acc) 5%,var(--bg))}
+#rInvite{flex:none;margin:10px 24px 0;padding:12px 14px;border:1px solid var(--line-strong);border-radius:10px;display:flex;flex-direction:column;gap:4px;
+  background:var(--elev)}
 #rInvite[hidden]{display:none}
-#rInvite .it{font-weight:650;color:var(--t1);font-size:var(--t-l,15px);letter-spacing:-.01em}
-#rInvite .iw{color:var(--t1);font-size:var(--t-m);font-weight:500}
-#rInvite .im{color:var(--t2);font-size:var(--t-s,12px);overflow-wrap:anywhere}
+#rInvite .it{font-weight:600;color:var(--t1);font-size:14px;letter-spacing:-.01em}
+#rInvite .iw{color:var(--t1);font-size:13px;font-weight:500}
+#rInvite .im{color:var(--t2);font-size:12px;overflow-wrap:anywhere}
 #rInvite .ia{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;align-items:center}
 #rInvite .ia button,#rInvite .ia a{display:inline-flex;align-items:center;justify-content:center;gap:5px;
-  min-height:32px;padding:0 13px;border-radius:999px;border:1px solid var(--line-strong);
-  background:var(--bg);color:var(--t1);font-size:12.5px;font-weight:550;text-decoration:none;
+  height:28px;min-height:28px;padding:0 10px;border-radius:6px;border:1px solid var(--line-strong);
+  background:var(--bg);color:var(--t1);font-size:12px;font-weight:550;text-decoration:none;
   transition:background .12s,border-color .12s,color .12s}
-#rInvite .ia button:hover,#rInvite .ia a:hover{background:var(--elev);border-color:color-mix(in srgb,var(--acc) 40%,var(--line-strong))}
-#rInvite .ia a[target="_blank"]{color:var(--acc);border-color:color-mix(in srgb,var(--acc) 35%,transparent);
-  background:color-mix(in srgb,var(--acc) 10%,var(--bg));font-weight:600}
-#rInvite .ia a[target="_blank"]:hover{background:color-mix(in srgb,var(--acc) 17%,var(--bg))}
+#rInvite .ia button:hover,#rInvite .ia a:hover{background:var(--elev2)}
+#rInvite .ia a[target="_blank"]{color:var(--acc);border-color:color-mix(in srgb,var(--acc) 32%,transparent);
+  background:color-mix(in srgb,var(--acc) 8%,var(--bg));font-weight:600}
+#rInvite .ia a[target="_blank"]:hover{background:color-mix(in srgb,var(--acc) 14%,var(--bg))}
 /* --on-acc rather than white, here and on the timeline's buttons: white on
    the dark theme's accent was 2.6:1. */
 #rInvite .ia button[aria-pressed="true"]{background:var(--acc);color:var(--on-acc);border-color:var(--acc)}
 #rInvite.cancelled .it{text-decoration:line-through;color:var(--t2)}
-#rSummary{flex:none;display:flex;gap:10px;align-items:flex-start;padding:12px 16px;border-bottom:1px solid var(--line);
-  border-left:3px solid color-mix(in srgb,var(--acc) 65%,#8e4ec6);
+#rSummary{flex:none;display:flex;gap:10px;align-items:flex-start;margin:10px 24px 0;padding:10px 14px;
+  border:1px solid color-mix(in srgb,var(--acc) 22%,var(--line));border-radius:10px;
   background:color-mix(in srgb,var(--acc) 4%,var(--elev))}
 #rSummary[hidden]{display:none}
-#rSummary .sumtxt{flex:1;min-width:0;font-size:var(--t-m);line-height:1.5;color:var(--t1);white-space:pre-wrap;overflow-wrap:anywhere}
-#rSummary .ghost{flex:none;width:28px;height:28px;min-height:28px;padding:0;border-radius:50%;color:var(--t3)}
+#rSummary .sumtxt{flex:1;min-width:0;font-size:13px;line-height:1.5;color:var(--t1);white-space:pre-wrap;overflow-wrap:anywhere}
+#rSummary .ghost{flex:none;width:24px;height:24px;min-height:24px;padding:0;border-radius:6px;color:var(--t3)}
 #rSummary .ghost:hover{background:var(--press2);color:var(--t1)}
 /* A sender warning: the red the app already uses for what needs a look, tinted
    rather than solid so it reads as a notice and not as an error. */
-#rWarn{flex:none;display:flex;gap:10px;align-items:flex-start;padding:10px 16px;border-bottom:1px solid var(--line);
-  border-left:3px solid var(--red);background:color-mix(in srgb,var(--red) 9%,var(--bg))}
+#rWarn{flex:none;display:flex;gap:10px;align-items:flex-start;margin:10px 24px 0;padding:10px 14px;
+  border:1px solid color-mix(in srgb,var(--red) 35%,transparent);border-radius:10px;
+  background:color-mix(in srgb,var(--red) 7%,var(--bg))}
 #rWarn[hidden]{display:none}
 #rWarn svg{flex:none;color:var(--red);margin-top:1px}
 #rWarn .wtxt{flex:1;min-width:0;font-size:var(--t-m);line-height:1.45;color:var(--t1);overflow-wrap:anywhere}
@@ -796,12 +791,12 @@ textarea.field{width:100%;padding:11px 12px;font-size:14.5px;line-height:1.45;mi
    children rather than scrolling. */
 #rulesSheet>*,#ruleSheet>*{flex:none}
 
-/* View switcher tabs: Mail vs Timeline */
-.viewtabs{display:flex;gap:4px;padding:3px;background:var(--elev);border:1px solid var(--line);border-radius:18px;margin:6px 0 8px}
-.vtab{flex:1;height:28px;padding:0 12px;border-radius:14px;color:var(--t2);font-size:12.5px;font-weight:600;gap:6px;transition:all .12s}
+/* View switcher tabs: Mail vs Calendar / People / Tasks */
+.viewtabs{display:flex;gap:2px;padding:3px;background:var(--elev2);border:0;border-radius:8px;margin:8px 0}
+.vtab{flex:1;height:28px;padding:0 10px;border-radius:6px;color:var(--t2);font-size:12.5px;font-weight:550;gap:5px;transition:background .12s,color .12s}
 .vtab svg{color:currentColor}
-.vtab:hover{color:var(--t1);background:var(--press)}
-.vtab.on{background:var(--bg);color:var(--t1);box-shadow:0 1px 3px var(--shadow)}
+.vtab:hover{color:var(--t1)}
+.vtab.on{background:var(--bg);color:var(--t1);box-shadow:0 1px 2px rgba(0,0,0,.07)}
 /* The longer French tab names (Calendrier, Contacts) still fit the narrowest phones. */
 @media (max-width:420px){.viewtabs{gap:2px}.vtab{padding:0 6px;gap:4px}}
 .tldot{width:6px;height:6px;border-radius:50%;background:var(--acc);flex:none}
@@ -859,14 +854,14 @@ textarea.field{width:100%;padding:11px 12px;font-size:14.5px;line-height:1.45;mi
 .cal-new{order:2;flex:none}
 .cal-row2{order:3;flex:1 0 100%}
 .cal-title{flex:1;min-width:0;font-size:15px;font-weight:650;letter-spacing:-.011em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.cal-btn{height:36px;min-width:36px;padding:0 12px;border-radius:18px;background:var(--elev);border:1px solid var(--line);
-  color:var(--t1);font-size:13px;font-weight:600;gap:6px;transition:background .12s,transform .08s}
-.cal-btn.ico{padding:0;width:36px}
-.cal-btn:active{background:var(--press2);transform:scale(.96)}
+.cal-btn{height:32px;min-width:32px;padding:0 10px;border-radius:7px;background:var(--bg);border:1px solid var(--line-strong);
+  color:var(--t1);font-size:12.5px;font-weight:550;gap:6px;transition:background .12s,border-color .12s}
+.cal-btn.ico{padding:0;width:32px}
+.cal-btn:active{background:var(--press2)}
 .cal-btn.acc{background:var(--acc);color:var(--on-acc);border-color:transparent}
-.cal-seg{display:flex;gap:2px;padding:2px;border-radius:18px;background:var(--elev);border:1px solid var(--line);flex:1;min-width:0}
-.cal-seg button{flex:1;height:30px;padding:0 10px;border-radius:15px;color:var(--t2);font-size:12.5px;font-weight:600}
-.cal-seg button[aria-pressed="true"]{background:var(--bg);color:var(--t1);box-shadow:0 1px 3px var(--shadow)}
+.cal-seg{display:flex;gap:2px;padding:2px;border-radius:8px;background:var(--elev2);border:0;flex:1;min-width:0}
+.cal-seg button{flex:1;height:28px;padding:0 10px;border-radius:6px;color:var(--t2);font-size:12.5px;font-weight:550}
+.cal-seg button[aria-pressed="true"]{background:var(--bg);color:var(--t1);box-shadow:0 1px 2px rgba(0,0,0,.07)}
 @media (min-width:900px){
   .cal-bar{padding:8px 20px 10px}
   .cal-row2{flex:none;order:3}
@@ -1116,11 +1111,12 @@ html.busy #bar{opacity:1}
    and <span> in the composer, which is why text-decoration has to be said out
    loud — inheriting the browser's underline is what made them read as raw
    URLs sitting under the message. */
-.att{display:inline-flex;align-items:center;gap:9px;height:36px;padding:0 13px;border-radius:10px;
-  background:var(--elev);border:1px solid var(--line-strong);font-size:13px;color:var(--t1);
+.att{display:inline-flex;align-items:center;gap:7px;height:30px;padding:0 10px;border-radius:7px;
+  background:var(--elev);border:1px solid var(--line-strong);font-size:12.5px;color:var(--t1);
   text-decoration:none;max-width:100%;
-  transition:background .12s,border-color .12s,transform .08s}
-.att:active{transform:scale(.98)}
+  transition:background .12s,border-color .12s}
+.att:hover{background:var(--elev2)}
+.att:active{background:var(--press2)}
 /* A download in flight. The wait is an IMAP round trip, not a slow disk, so
    without this the chip looks exactly as it did before the click. */
 .att.busy{opacity:.6}
@@ -1129,10 +1125,9 @@ html.busy #bar{opacity:1}
 .att .ic{color:var(--t3);flex:none}
 .att .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:210px;font-weight:500}
 .att .sz{color:var(--t3);font-size:11.5px;flex:none;font-variant-numeric:tabular-nums}
-/* One archive for the lot: the only one of these you are likely to want, so
-   it is the only one that gets to be solid. */
-.att.primary{background:var(--acc);color:var(--on-acc);border-color:transparent;font-weight:600}
-.att.primary .ic{color:inherit;opacity:.8}
+.att.primary{background:var(--bg);color:var(--acc);border-color:color-mix(in srgb,var(--acc) 35%,transparent);font-weight:600}
+.att.primary:hover{background:color-mix(in srgb,var(--acc) 8%,var(--bg))}
+.att.primary .ic{color:var(--acc)}
 .att button{width:22px;height:22px;border-radius:50%;color:var(--t3);font-size:15px;line-height:1;
   flex:none;margin-right:-5px;transition:background .12s,color .12s}
 .att button:hover{background:var(--red);color:var(--on-red)}
@@ -1359,15 +1354,16 @@ html.busy #bar{opacity:1}
 .rowwrap.armed .swipe-act.del{background:color-mix(in srgb,var(--red) 30%,var(--bg))}
 .rowwrap .swipe-act svg{flex:none;transition:transform .12s ease}
 .rowwrap.armed .swipe-act svg{transform:scale(1.25)}
-.rowwrap .row{background:var(--bg);position:relative;z-index:1;
-  transition:transform .22s cubic-bezier(.32,.72,0,1),background-color .16s ease}
+.rowwrap .row{background:transparent;position:relative;z-index:1;
+  transition:transform .22s cubic-bezier(.32,.72,0,1),background-color .14s ease}
 @media (hover:hover) and (pointer:fine){
   .rowwrap .swipe-act{display:none}
+  .rowwrap .row:hover{background:var(--press)}
 }
 .rowwrap.dragging .row{transition:none;will-change:transform}
 .rowwrap .row.unread{
-  background:color-mix(in srgb,var(--acc) 4%,var(--bg))}
-.rowwrap.open .row,.rowwrap .row.sel{background:color-mix(in srgb,var(--acc) 25%,var(--bg))}
+  background:color-mix(in srgb,var(--acc) 3%,transparent)}
+.rowwrap.open .row,.rowwrap .row.sel{background:color-mix(in srgb,var(--acc) 10%,var(--bg));box-shadow:inset 2.5px 0 0 var(--acc)}
 
 /* Compact list density: tighter rows, and the subject and the preview share
    one line. The sender and the date keep the first line, so the list still
@@ -1446,10 +1442,10 @@ body.selmode .rowwrap .row{touch-action:pan-y}
    "conversation", the destructive buttons name what they will hit. */
 .rbtn[data-scope="thread"] .lbl::after{content:" conversation"}
 
-/* Reader overflow. On a narrow screen only Star, Archive, Delete and Reply
-   stay in the bar — the four you reach for — and everything else moves into
-   one sheet behind "⋯". Reply keeps its place at the right edge either way. */
-#rMore{display:none}
+/* Reader overflow. Always available via "⋯" so secondary actions never
+   crowd or clip the top bar. Below 900px, more buttons fold into it. */
+#rMore{display:flex}
+#rPin,#rPdf,#rTask,#rReplyAI{display:none}
 @media (max-width:899px){
   .rbtn.overflowable{display:none}
   #rMore{display:flex}
@@ -1512,296 +1508,139 @@ details.repair summary::before{content:"▸";color:var(--t3);font-size:10px;tran
 details.repair[open] summary::before{transform:rotate(90deg)}
 details.repair .body{padding-top:8px}
 
-/* ── Liquid Glass ────────────────────────────────────────────────
-   The control layer is glass; the content is not. Mail is something you
-   read, and text on a frosted, moving backdrop is text you squint at — so
-   the list, the open message and the page you write on stay solid, and only
-   what floats over them is translucent: the header controls the list slides
-   under, the actions over the message, the sheets, the dialogs, the toast.
+/* ── Minimal flat chrome (Linear / Apple Mail macOS aesthetic) ───────────
+   Clean solid surfaces, crisp 1px borders, no heavy drop shadows or fake-glass
+   gradients. Shadows stay reserved for true overlays (sheets, modals, toasts). */
 
-   No refraction. CSS can blur, saturate, tint and light an edge, and that is
-   what this does. The lensing Apple does at the rim needs a displacement
-   filter Safari will not run on a backdrop, and a glass that only works in
-   one browser is a bug on the phone this app lives on.
+#app{position:relative;background:var(--sidebar)}
+header{position:static;z-index:10;background:var(--sidebar);padding:calc(var(--sat) + 10px) 14px 10px;
+  border-bottom:1px solid var(--line)}
+header::before{display:none}
+main{padding-top:0;scroll-padding-top:0}
+.rowwrap{background:transparent}
+.row{padding:11px 14px}
+.row::after{left:14px}
+.rowwrap.pinned .row:not(.sel){background:color-mix(in srgb,var(--acc) 3.5%,transparent)}
 
-   And no blur at all, for now. With backdrop blur on the controls, some
-   messages were never drawn on the machine this app is used on — subject at
-   the top, white underneath — while every test elsewhere drew them fine. The
-   message is drawn in a sandboxed frame Chrome renders in a process of its
-   own, and blur is the one thing in this layer that version 40, which drew
-   every message, did not have. The material keeps its shape — the sheen,
-   the rim, the edge, the lift — with a fill thick enough to stand without
-   the blur behind it.
+.htools{gap:4px}
+.iconbtn{width:32px;height:32px;border-radius:7px;background:transparent;border:1px solid transparent;color:var(--t2);box-shadow:none}
+.iconbtn:active{background:var(--press2);color:var(--t1);transform:scale(.96)}
+#composeBtn,#composeBtn:active{color:var(--on-acc);background:var(--acc);border-color:transparent;box-shadow:none}
+.searchwrap{height:34px;padding:0 10px;border-radius:8px;background:var(--bg);border:1px solid var(--line-strong);box-shadow:none}
+.searchwrap input{height:32px;font-size:13.5px}
+.searchwrap:focus-within{border-color:color-mix(in srgb,var(--acc) 55%,transparent);box-shadow:0 0 0 2px color-mix(in srgb,var(--acc) 16%,transparent)}
+#folderBtn{height:34px;padding:0 11px;border-radius:8px;background:var(--bg);border:1px solid var(--line-strong);box-shadow:none;font-size:13px;font-weight:600}
+#folderBtn:active{background:var(--press2)}
+#folderBtn.hasnew{background:var(--bg);border-color:color-mix(in srgb,var(--acc) 40%,var(--line-strong))}
+.tscope{height:24px;padding:0 9px;border-radius:6px;background:var(--elev);border:1px solid var(--line-strong);box-shadow:none;font-size:11.5px;font-weight:550;color:var(--t2)}
+.tscope.on{background:color-mix(in srgb,var(--acc) 10%,var(--bg));color:var(--acc);border-color:color-mix(in srgb,var(--acc) 30%,transparent)}
 
-   And never glass inside glass. A backdrop-filter makes its element the
-   backdrop root for everything in it, so a glass button inside a glass panel
-   frosts the panel and nothing else — in Chrome it simply goes flat. Every
-   piece here floats over content directly, or over something solid. */
+.pill{border-radius:7px;background:var(--elev);border:1px solid var(--line);color:var(--t1);height:30px;padding:0 11px;font-size:12.5px}
+.count{border-radius:6px;height:22px;padding:0 6px}
+.ghost{border-radius:7px;padding:5px 10px}
+.toolbar button,#imgTools button{border-radius:6px}
+.cta{height:40px;border-radius:8px;background:var(--acc);box-shadow:none;font-size:14px;font-weight:600}
+.cta[style*="--elev2"]{box-shadow:none;border:1px solid var(--line-strong)}
+.cta.danger,.rbtn.danger{background:var(--red);color:var(--on-red);box-shadow:none}
 
-/* The material, in one place: what floats over the list and the message. */
-.iconbtn,.searchwrap,#folderBtn,.rgroup,#bulkbar,.tscope{
-  background:linear-gradient(180deg,var(--g-sheen),transparent 58%),var(--g-fill);
-  border:1px solid var(--g-edge);
-  box-shadow:inset 0 1px 0 var(--g-rim),var(--g-shade);
-  -webkit-backdrop-filter:none;backdrop-filter:none}
-/* Thicker glass for anything you read on. */
-.sheet,.mcard,#toast{
-  background:linear-gradient(180deg,var(--g-sheen),transparent 26%),var(--g-fill-strong);
-  border:1px solid var(--g-edge);
-  box-shadow:inset 0 1px 0 var(--g-rim),var(--g-shade);
-  -webkit-backdrop-filter:none;backdrop-filter:none}
-
-/* The header stops being a slab. Its controls float, the list runs up under
-   them, and the top edge of the list blurs into the header progressively —
-   strongest at the top, gone by the time you reach the messages — which is
-   iOS's scroll-edge effect rather than a bar with a line under it. The list
-   is pushed down by exactly the header's height, measured in the script,
-   because the header changes height with the safe area and the account
-   pills. */
-#app{position:relative}
-header{position:absolute;top:0;left:0;right:0;z-index:10;background:transparent;padding-bottom:4px}
-header::before{content:"";position:absolute;inset:0 0 -16px;z-index:-1;pointer-events:none;
-  background:linear-gradient(to bottom,
-    color-mix(in srgb,var(--bg) 94%,transparent) 0%,
-    color-mix(in srgb,var(--bg) 72%,transparent) 62%,
-    transparent 100%)}
-main{padding-top:var(--hh,112px);scroll-padding-top:var(--hh,112px)}
-
-.iconbtn{color:var(--t1)}
-.iconbtn:active{background:linear-gradient(180deg,var(--g-sheen),transparent 58%),
-  color-mix(in srgb,var(--t1) 9%,var(--g-fill))}
-/* Writing a message is what the header is for; Refresh and Settings are
-   housekeeping. As three identical glass discs they said otherwise, and
-   Compose was told from Refresh by its glyph alone. It takes the filled
-   accent that Send and Reply have: the three ways to start or finish a
-   message are the three solid buttons in the app. */
-#composeBtn,#composeBtn:active{color:var(--on-acc);
-  background:linear-gradient(180deg,rgba(255,255,255,.3),rgba(255,255,255,0) 60%),var(--acc);
-  border-color:color-mix(in srgb,var(--acc) 80%,#000);
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.4),0 3px 8px color-mix(in srgb,var(--acc) 26%,transparent)}
-.searchwrap{height:40px;padding:0 14px;border-radius:999px}
-.searchwrap input{height:38px}
-#folderBtn{height:40px;padding:0 15px;border-radius:999px}
-#folderBtn:active{background:linear-gradient(180deg,var(--g-sheen),transparent 58%),
-  color-mix(in srgb,var(--t1) 9%,var(--g-fill))}
-#folderBtn.hasnew{background:linear-gradient(180deg,var(--g-sheen),transparent 58%),
-  color-mix(in srgb,var(--acc) 14%,var(--g-fill));
-  border-color:color-mix(in srgb,var(--acc) 38%,transparent)}
-.tscope{height:30px;padding:0 12px;border-radius:999px}
-.tscope.on{background:linear-gradient(180deg,var(--g-sheen),transparent 58%),
-  color-mix(in srgb,var(--acc) 16%,var(--g-fill))}
-
-/* Things you press are capsules; things you type in are rounded wells. */
-.pill{border-radius:999px;background:var(--fill);border-color:transparent;color:var(--t1)}
-.count{border-radius:999px}
-.ghost{border-radius:999px;padding:6px 11px}
-.toolbar button,#imgTools button{border-radius:999px}
-.att{border-radius:18px}
-.cta{border-radius:999px;
-  background:linear-gradient(180deg,rgba(255,255,255,.28),rgba(255,255,255,0) 60%),var(--acc);
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 6px 18px color-mix(in srgb,var(--acc) 26%,transparent)}
-/* The grey secondary buttons in Settings are .cta with their colour set
-   inline. The blue halo belongs to the blue button only; a grey one glowing
-   blue looks like it is the one to press. */
-.cta[style*="--elev2"]{box-shadow:inset 0 1px 0 var(--g-rim),0 1px 2px rgba(0,0,0,.05)}
-.cta.danger,.rbtn.danger{
-  background:linear-gradient(180deg,rgba(255,255,255,.26),rgba(255,255,255,0) 60%),var(--red);
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.3),0 6px 18px color-mix(in srgb,var(--red) 26%,transparent)}
-
-/* ── the actions under the message ──
-   One glass capsule, Delete leading: it is what you do to most of what
-   arrives, and at the start of the row it is where a thumb finds it without
-   looking. Red, because it is the one in the group that cannot be put right
-   by pressing it again. Reply is its own tinted capsule at the far edge.
-
-   Under the message, never over it. For one release the capsule floated over
-   the foot of the message, and the message went blank: the frame is
-   sandboxed, Chrome draws a sandboxed frame in a process of its own, and with
-   anything painted on top of it, it skipped the frame's first paint — a
-   message opened straight after loading the page stayed white until
-   something else on the page happened to move. Measured, not guessed: the
-   frame was loaded, on top, full size and full of text, and the only change
-   that brought it back was taking the capsule off it. So the glass sits in a
-   strip of its own again, and the message is whole above it. */
-.rbar{position:static;gap:10px;padding:10px 14px max(var(--sab),14px);border-top:0;
-  background:none;-webkit-backdrop-filter:none;backdrop-filter:none;overflow:visible}
-/* Narrower than eleven buttons, the capsule scrolls sideways inside its own
-   rounded edge rather than shoving Reply off the pane. Delete, first, is
-   always on screen; so is Reply, which never shrinks. */
-.rgroup{display:flex;align-items:center;gap:2px;padding:4px;border-radius:999px;flex:0 1 auto;min-width:0;
-  overflow-x:auto;overflow-y:hidden;scrollbar-width:none;overscroll-behavior-x:contain}
-.rgroup::-webkit-scrollbar{display:none}
+/* ── Top reader action bar (Apple Mail / Linear style) ────────────────── */
+.rbar{position:static;flex:none;display:flex;align-items:center;gap:6px;min-height:48px;
+  padding:calc(var(--sat) + 7px) 16px 7px;border-top:0;border-bottom:1px solid var(--line);
+  background:var(--bg);overflow:visible;container-type:inline-size}
+.rbar-sep{width:1px;height:18px;background:var(--line-strong);margin:0 2px;flex:none}
+.rgroup{display:flex;align-items:center;gap:2px;padding:0;border:0;border-radius:0;background:transparent;
+  box-shadow:none;flex:0 0 auto;min-width:0;overflow:visible}
 .rgroup .rbtn,.rbar .rbtn.acc{flex:none}
-.rgroup .rbtn{background:transparent;border:0;box-shadow:none;height:40px;border-radius:999px}
-.rgroup .rbtn.ico{width:42px}
-.rgroup .rbtn.lab{padding:0 14px}
-.rgroup .rbtn:active{background:color-mix(in srgb,var(--t1) 9%,transparent);transform:scale(.94)}
-.rgroup .rbtn.on{border:0}
-/* The contextual group — Images, Unsubscribe, Not spam — only when it has
-   something in it. An empty capsule is a piece of glass with nothing to say. */
+.rgroup .rbtn{background:transparent;border:1px solid transparent;box-shadow:none;height:32px;border-radius:7px;color:var(--t2)}
+.rgroup .rbtn.ico{width:32px;padding:0}
+.rgroup .rbtn.lab{padding:0 10px;font-size:12.5px;font-weight:550;height:30px;border-color:var(--line-strong);background:var(--elev);color:var(--t1)}
+.rgroup .rbtn:active{background:var(--press2);transform:scale(.96)}
+.rgroup .rbtn.on{border-color:transparent;color:var(--acc);background:color-mix(in srgb,var(--acc) 10%,transparent)}
+.rgroup.ctx{flex:none;gap:4px;margin-left:4px}
 .rgroup.ctx:not(:has(> .rbtn:not([hidden]))){display:none}
-#rDelete{color:var(--red)}
-.rbtn.acc{height:50px;padding:0 22px;border-radius:999px;font-weight:600;
-  background:linear-gradient(180deg,rgba(255,255,255,.3),rgba(255,255,255,0) 60%),var(--acc);
-  border:1px solid color-mix(in srgb,var(--acc) 80%,#000);
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.4),0 8px 22px color-mix(in srgb,var(--acc) 32%,transparent)}
-/* Every reply on the right. The wrapper takes the spare width, so Reply no
-   longer needs a margin of its own to reach the edge. */
-.rreplies{display:flex;align-items:center;gap:8px;margin-left:auto;flex:none}
-/* When the bar is short of room, the labels go before anything is cut: AI
-   Reply and the contextual buttons fall back to their icons, which keep
-   their titles. Measured on the bar itself rather than the window, because
-   the list beside it is resizable — and on the bar rather than the reader,
-   so nothing about the frame the message is drawn in changes. The
-   contextual capsule never shrinks: "Unsubscribe" cut to "U" is worse than
-   no label at all. */
-.rbar{container-type:inline-size}
-.rgroup.ctx{flex:none}
-@container (max-width:860px){
-  #rReplyOneAI{width:50px;padding:0}
-  #rReplyOneAI .lbl,.rgroup.ctx .lbl{display:none}
-  .rgroup.ctx .rbtn.lab{width:42px;padding:0}
-}
-/* Forward and Reply all are two arrows that differ by a stroke, so where the
-   bar has the room they say which is which. Measured on the bar, like the
-   rule above. From 780px they are named unless the contextual capsule is
-   showing, which needs the same room and has the better claim to it; from
-   1160px there is enough for both. */
-.morereplies .lbl{display:none}
-@container (min-width:780px){
-  .rbar:not(:has(.rgroup.ctx > .rbtn:not([hidden]))) .morereplies .lbl{display:inline}
-  .rbar:not(:has(.rgroup.ctx > .rbtn:not([hidden]))) .morereplies .rbtn.ico:has(.lbl){width:auto;padding:0 14px}
-}
-@container (min-width:1160px){
-  .morereplies .lbl{display:inline}
-  .morereplies .rbtn.ico:has(.lbl){width:auto;padding:0 14px}
-}
+#rDelete{color:var(--t2)}
+.rbtn.acc{height:32px;min-width:0;padding:0 13px;border-radius:7px;font-size:13px;font-weight:600;
+  background:var(--acc);color:var(--on-acc);border:1px solid transparent;box-shadow:none}
+.rreplies{display:flex;align-items:center;gap:6px;margin-left:auto;flex:none}
 .rreplies .rbtn.acc{margin-left:0}
-/* The written reply: a button you can read rather than one more glyph in the
-   capsule. Tinted, not solid — Reply stays the strong one. */
-#rReplyOneAI{height:50px;padding:0 18px;border-radius:999px;gap:8px;font-weight:600;color:var(--acc);
-  background:linear-gradient(180deg,var(--g-sheen),transparent 58%),color-mix(in srgb,var(--acc) 13%,var(--g-fill));
-  border:1px solid color-mix(in srgb,var(--acc) 30%,transparent)}
-@media (hover:hover) and (pointer:fine){
-  #rReplyOneAI:hover{background:linear-gradient(180deg,var(--g-sheen),transparent 58%),
-    color-mix(in srgb,var(--acc) 22%,var(--g-fill))}
+#rReplyOneAI{height:32px;padding:0 11px;border-radius:7px;gap:6px;font-size:12.5px;font-weight:550;color:var(--acc);
+  background:color-mix(in srgb,var(--acc) 8%,var(--bg));border:1px solid color-mix(in srgb,var(--acc) 26%,transparent);box-shadow:none}
+@container (max-width:740px){
+  #rReplyOneAI{width:32px;padding:0}
+  #rReplyOneAI .lbl,.rgroup.ctx .lbl{display:none}
+  .rgroup.ctx .rbtn.lab{width:32px;padding:0}
 }
-
-/* No backdrop blur anywhere near the message. The frame the message is drawn
-   in is sandboxed, and Chrome draws a sandboxed frame in a process of its
-   own; with blurred glass composited around it, some machines simply never
-   drew the message — subject at the top, white underneath — and drew the
-   Unsubscribe capsule washed out, as if under a sheet of frosting. The blur
-   bought nothing here anyway: the capsules sit on a plain strip, the close
-   button on a plain header, and a blur of a flat colour is the flat colour.
-   Shadows are kept short, so none of them reaches into the frame either.
-   The toast goes solid for the same reason: it floats over the message. */
-#reader .iconbtn,#reader .tscope,.rbar .rgroup,.rbar .rbtn,#toast{
-  -webkit-backdrop-filter:none;backdrop-filter:none}
-#reader .iconbtn,#reader .tscope{box-shadow:inset 0 1px 0 var(--g-rim),0 1px 2px rgba(0,0,0,.06)}
-.rbar .rgroup,#rReplyOneAI{box-shadow:inset 0 1px 0 var(--g-rim),0 1px 2px rgba(0,0,0,.06),0 3px 8px rgba(0,0,0,.06)}
-.rbar .rbtn.acc{box-shadow:inset 0 1px 0 rgba(255,255,255,.4),0 3px 8px color-mix(in srgb,var(--acc) 26%,transparent)}
-#toast{background:color-mix(in srgb,var(--sheet) 97%,transparent)}
-/* The list's scroll edge keeps its fade but loses the masked blur behind it:
-   a blur behind a mask is the most expensive thing a compositor is asked to
-   do, and the fade alone carries the effect. */
-header::before{-webkit-backdrop-filter:none;backdrop-filter:none;-webkit-mask-image:none;mask-image:none;
-  background:linear-gradient(to bottom,var(--bg) 0%,color-mix(in srgb,var(--bg) 90%,transparent) 72%,transparent 100%)}
-
-/* A destructive confirm stays red. The dialog's button carries .acc and
-   .danger at once, and the glass .acc above would otherwise win by coming
-   later — which turned "Delete these 3 drafts?" into a friendly blue Yes. */
-.rbtn.acc.danger{
-  background:linear-gradient(180deg,rgba(255,255,255,.26),rgba(255,255,255,0) 60%),var(--red);
-  border-color:color-mix(in srgb,var(--red) 80%,#000);
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.3),0 6px 18px color-mix(in srgb,var(--red) 26%,transparent);
-  color:var(--on-red)}
-#rAtts{padding:8px 16px 0}
-/* On a phone the files are one row that scrolls sideways. Wrapped, each file
-   took a line of its own under "Download all", and two attachments cost the
-   message a fifth of the screen. The chip cut off at the edge is what says
-   there are more. */
+.morereplies .lbl{display:none}
+#rAtts{padding:10px 24px;border-top:1px solid var(--line);background:var(--bg)}
 @media (max-width:899px){
-  #rAtts{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;overscroll-behavior-x:contain}
+  #rAtts{padding:10px 16px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;overscroll-behavior-x:contain}
   #rAtts::-webkit-scrollbar{display:none}
   #rAtts .att{flex:none}
 }
 
-/* A draft's delete, out of hiding. It was a grey glyph beside the date that
-   read as decoration; it is a red disc now, the same red as every other
-   delete, and wide enough to hit on purpose. */
-.rowdel{width:30px;height:30px;border-radius:50%;color:var(--red);
-  background:color-mix(in srgb,var(--red) 11%,transparent)}
-.rowdel svg{width:15px;height:15px}
-/* Throwing a draft away is a delete, and says so in the same colour. */
+.rowdel{width:28px;height:28px;border-radius:6px;color:var(--red);background:color-mix(in srgb,var(--red) 10%,transparent)}
+.rowdel svg{width:14px;height:14px}
 #cDiscard{color:var(--red)}
 
-/* Selection mode's bar floats too, as a capsule over the foot of the list. */
-#bulkbar{left:12px;right:12px;bottom:max(var(--sab),12px);border-radius:999px;
-  padding:5px 5px 5px 18px;transform:translateY(calc(100% + 40px))}
-#bulkbar .rbtn{background:transparent;border:0;border-radius:999px;height:40px;box-shadow:none}
-#bulkbar .rbtn.danger{background:color-mix(in srgb,var(--red) 14%,transparent);color:var(--red)}
+/* Selection mode bar */
+#bulkbar{left:12px;right:12px;bottom:max(var(--sab),12px);border-radius:10px;background:var(--sheet);
+  border:1px solid var(--line-strong);box-shadow:0 8px 28px var(--shadow);
+  padding:6px 8px 6px 14px;transform:translateY(calc(100% + 40px))}
+#bulkbar .rbtn{background:transparent;border:0;border-radius:7px;height:34px;box-shadow:none}
+#bulkbar .rbtn.danger{background:color-mix(in srgb,var(--red) 12%,transparent);color:var(--red)}
 
-/* Sheets lift off the edges and round right off, the way iOS presents one
-   that does not fill the screen. */
-.sheet{left:8px;right:8px;bottom:8px;border-radius:30px;padding:10px 18px max(var(--sab),18px);
-  transform:translateY(calc(100% + 64px));max-height:calc(100% - var(--sat) - 24px)}
-/* A closed sheet is not drawn at all. Off-screen is not the same as absent:
-   each one still carried a 30px backdrop blur and a shadow wide enough to
-   reach back on screen, and nine of them were enough to make the page stall
-   while it painted. Hidden only once the slide out has finished, so closing
-   still animates; visible the instant it opens, so focus can land in it. */
-.sheet{visibility:hidden;transition:transform .3s cubic-bezier(.32,.72,0,1),visibility 0s linear .3s}
-.sheet.up{visibility:visible;transition:transform .3s cubic-bezier(.32,.72,0,1),visibility 0s}
-#scrim{background:rgba(0,0,0,.3)}
-#modal{background:rgba(0,0,0,.3)}
-.mcard{border-radius:28px}
-.mactions .rbtn{border-radius:999px;height:44px}
-#toast{color:var(--t1);border-radius:999px;padding:11px 18px}
-#toast .undo{color:var(--acc)}
+/* Overlays: sheets, dialogs, toasts */
+.sheet,.mcard{background:var(--sheet);border:1px solid var(--line-strong);box-shadow:0 12px 36px var(--shadow)}
+.sheet{left:8px;right:8px;bottom:8px;border-radius:16px;padding:12px 18px max(var(--sab),18px);
+  transform:translateY(calc(100% + 64px));max-height:calc(100% - var(--sat) - 24px);
+  visibility:hidden;transition:transform .28s cubic-bezier(.32,.72,0,1),visibility 0s linear .28s}
+.sheet.up{visibility:visible;transition:transform .28s cubic-bezier(.32,.72,0,1),visibility 0s}
+#scrim,#modal{background:rgba(0,0,0,.32)}
+.mcard{border-radius:14px}
+.mactions .rbtn{border-radius:8px;height:36px}
+#toast{background:var(--toast-bg);color:var(--toast-fg);border:0;border-radius:9px;padding:9px 14px;box-shadow:0 8px 24px var(--shadow)}
+#toast .undo{color:var(--undo)}
 
-/* The page you write on is a page, not a pane of glass over one. */
-#composeSheet{background:var(--bg);border:0;box-shadow:none;
-  -webkit-backdrop-filter:none;backdrop-filter:none}
+#composeSheet{background:var(--bg);border:0;box-shadow:none}
 
 @media (max-width:899px){
   #composeSheet{left:0;right:0;border-radius:0}
-  .rbar{gap:8px;padding:8px 12px max(var(--sab),12px)}
-  /* On a phone the contextual three live behind "⋯" with everything else,
-     and so do Forward and the reply-alls; the written reply keeps its place,
-     as an icon. */
-  .rgroup.ctx,.rgroup.morereplies{display:none}
-  #rReplyOneAI{width:50px;padding:0}
+  .iconbtn{width:38px;height:38px}
+  .rbar{gap:4px;padding:calc(var(--sat) + 6px) 10px 6px}
+  .rhead{padding:12px 16px 10px}
+  #rInvite,#rSummary,#rWarn{margin:8px 16px 0}
+  .rgroup.ctx,.rgroup.morereplies,.rbar-sep{display:none}
+  #rReplyOneAI{width:34px;height:34px;padding:0}
+  .rbtn.acc{height:34px;padding:0 12px}
 }
 @media (min-width:900px){
-  .sheet{left:auto;right:10px;top:10px;bottom:10px;width:min(600px,52vw);max-height:none;
-    border-radius:26px;padding:22px 24px calc(var(--sab) + 20px);
-    transform:translateX(calc(100% + 64px))}
-  #composeSheet{border-radius:0}
-  #folderSheet{border-radius:22px;border:1px solid var(--g-edge);
-    box-shadow:inset 0 1px 0 var(--g-rim),var(--g-shade)}
+  .sheet{left:auto;right:0;top:0;bottom:0;width:min(540px,48vw);max-height:none;
+    border-radius:0;border-top:0;border-right:0;border-bottom:0;border-left:1px solid var(--line-strong);
+    padding:22px 24px calc(var(--sab) + 20px);
+    transform:translateX(calc(100% + 32px))}
+  #composeSheet{border-radius:0;border-left:0}
+  #folderSheet{left:14px;right:auto;top:auto;bottom:auto;border-radius:10px;border:1px solid var(--line-strong);
+    box-shadow:0 10px 30px var(--shadow)}
   #bulkbar{right:auto;width:calc(var(--left,430px) - 24px)}
-  /* A hairline between the panes rather than a 6px bar; the hit area stays. */
   #grip{background:transparent;position:relative}
   #grip::after{content:"";position:absolute;top:0;bottom:0;left:50%;width:1px;
-    transform:translateX(-50%);background:var(--line-strong);transition:background .12s,width .12s}
+    transform:translateX(-50%);background:var(--line);transition:background .12s,width .12s}
   #grip:hover,#grip.drag{background:transparent}
-  #grip:hover::after,#grip.drag::after{background:var(--acc);width:3px}
+  #grip:hover::after,#grip.drag::after{background:var(--acc);width:2px}
 }
 
 @media (hover:hover) and (pointer:fine){
-  .iconbtn:hover,#folderBtn:hover{
-    background:linear-gradient(180deg,var(--g-sheen),transparent 58%),
-      color-mix(in srgb,var(--acc) 12%,var(--g-fill));color:var(--acc)}
-  .rgroup .rbtn:hover{background:color-mix(in srgb,var(--t1) 7%,transparent);border-color:transparent;color:var(--acc)}
-  #rDelete:hover,#cDiscard:hover{background:color-mix(in srgb,var(--red) 14%,transparent);color:var(--red)}
+  .iconbtn:hover{background:var(--press);color:var(--t1)}
+  #folderBtn:hover{background:var(--elev);border-color:var(--line-strong)}
+  .rgroup .rbtn:hover{background:var(--press);color:var(--t1)}
+  .rgroup .rbtn.lab:hover{background:var(--elev2)}
+  #rDelete:hover,#cDiscard:hover{background:color-mix(in srgb,var(--red) 12%,transparent);color:var(--red)}
   .rowdel:hover{background:var(--red);color:var(--on-red)}
-  .rbtn.acc:hover,#composeBtn:hover{background:linear-gradient(180deg,rgba(255,255,255,.3),rgba(255,255,255,0) 60%),
-    color-mix(in srgb,var(--acc) 88%,#fff)}
+  .rbtn.acc:hover,#composeBtn:hover,.cta:hover{filter:brightness(1.06)}
   #composeBtn:hover{color:var(--on-acc)}
-  .pill:hover{background:color-mix(in srgb,var(--acc) 12%,var(--fill));border-color:transparent}
-  .rbtn.acc.danger:hover{background:linear-gradient(180deg,rgba(255,255,255,.26),rgba(255,255,255,0) 60%),
-    color-mix(in srgb,var(--red) 88%,#fff);color:var(--on-red)}
+  #rReplyOneAI:hover{background:color-mix(in srgb,var(--acc) 14%,var(--bg))}
+  .pill:hover{background:var(--elev2)}
+  .rbtn.acc.danger:hover{filter:brightness(1.06);color:var(--on-red)}
 }
 
 /* Reduce Transparency means it. Every piece of glass becomes the solid
@@ -1874,9 +1713,9 @@ header::before{-webkit-backdrop-filter:none;backdrop-filter:none;-webkit-mask-im
 
 /* ── reminders ── */
 #remindersBtn{position:relative}
-.remn{position:absolute;top:-1px;right:-1px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;
-  background:var(--acc);color:var(--on-acc);font-size:11px;font-weight:700;line-height:18px;text-align:center;
-  box-shadow:0 0 0 2px var(--bg);pointer-events:none}
+.remn{position:absolute;top:-3px;right:-3px;min-width:16px;height:16px;padding:0 4px;border-radius:8px;
+  background:var(--acc);color:var(--on-acc);font-size:10px;font-weight:700;line-height:16px;text-align:center;
+  box-shadow:0 0 0 2px var(--sidebar);pointer-events:none}
 .rem{display:flex;flex-direction:column;gap:3px;padding:12px 0;border-bottom:1px solid var(--line)}
 .rem:last-child{border-bottom:0}
 .rem-t{font-size:15px;font-weight:600;overflow-wrap:anywhere}
@@ -1929,11 +1768,9 @@ header::before{-webkit-backdrop-filter:none;backdrop-filter:none;-webkit-mask-im
 .pc-name{font-size:22px;font-weight:650;letter-spacing:-.02em;line-height:1.2;margin-top:8px;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text}
 .pc-org{font-size:14px;color:var(--t2);overflow-wrap:anywhere}
 .pc-acts{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin:14px 0 18px}
-.pc-acts .rbtn{text-decoration:none;display:inline-flex;align-items:center;color:var(--t1)}
-.pc-acts .rbtn.acc{margin-left:0;min-width:0;color:var(--on-acc)}
-/* Delete is the quiet kind here, not the solid red of the one button that
-   destroys mail: it takes a card, and asks first. */
-.pc-acts .rbtn.danger{background:var(--elev);background-image:none;box-shadow:none;color:var(--red);border-color:var(--line)}
+.pc-acts .rbtn{text-decoration:none;display:inline-flex;align-items:center;height:34px;padding:0 14px;border-radius:7px;color:var(--t1);background:var(--elev);border:1px solid var(--line-strong);box-shadow:none;font-size:13px;font-weight:550}
+.pc-acts .rbtn.acc{margin-left:0;min-width:0;color:var(--on-acc);background:var(--acc);border-color:transparent}
+.pc-acts .rbtn.danger{background:var(--elev);background-image:none;box-shadow:none;color:var(--red);border-color:var(--line-strong)}
 .pc-sec{margin:0 auto 14px;max-width:560px;border:1px solid var(--line);border-radius:var(--r-l);background:var(--elev);overflow:hidden}
 .pc-line{display:flex;align-items:center;gap:12px;width:100%;min-height:50px;padding:9px 14px;text-align:left;justify-content:flex-start;
   position:relative;color:var(--t1);text-decoration:none;font-size:15px}
@@ -1985,18 +1822,18 @@ body.composing #peopleCard{display:none}
    it is also a word, a heavier edge and a different icon. */
 #rFollowUp.on{color:var(--acc)}
 #rFollowUp.over{color:var(--red);border-color:color-mix(in srgb,var(--red) 55%,transparent)}
-.fu-banner{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;margin-top:8px;padding:6px 8px 6px 12px;
-  border:1px solid var(--line-strong);border-radius:var(--r);background:var(--elev);font-size:12.5px;line-height:1.4;color:var(--t2)}
+.fu-banner{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;margin-top:8px;padding:5px 8px 5px 10px;
+  border:1px solid var(--line);border-radius:7px;background:var(--elev);font-size:12px;line-height:1.4;color:var(--t2)}
 .fu-banner[hidden]{display:none}
 .fu-banner svg{flex:none}
 .fu-banner .grow{flex:1 1 120px;min-width:0}
 .fu-banner b{color:var(--t1);font-weight:600}
-.fu-banner.over{border-color:color-mix(in srgb,var(--red) 55%,transparent);border-left-width:4px;color:var(--t1)}
+.fu-banner.over{border-color:color-mix(in srgb,var(--red) 45%,transparent);border-left-width:3px;color:var(--t1)}
 .fu-banner.over svg,.fu-banner.over b{color:var(--red)}
-.fu-banner .ghost{min-height:30px;background:color-mix(in srgb,var(--t1) 9%,transparent);color:var(--t1)}
+.fu-banner .ghost{min-height:24px;padding:0 8px;border-radius:5px;background:var(--bg);border:1px solid var(--line-strong);color:var(--t1);font-size:12px}
 .fu-line{margin-top:4px}
-.fu-chip{display:inline-flex;align-items:center;gap:4px;max-width:100%;height:21px;padding:0 9px;border-radius:999px;
-  font-size:11px;font-weight:550;line-height:1.3;color:var(--t2);border:1px solid var(--line-strong);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fu-chip{display:inline-flex;align-items:center;gap:4px;max-width:100%;height:20px;padding:0 7px;border-radius:5px;
+  font-size:11px;font-weight:500;line-height:1.3;color:var(--t2);background:var(--elev);border:1px solid var(--line);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .fu-chip svg{flex:none}
 .fu-chip.over{color:var(--red);font-weight:650;border-width:2px;border-color:color-mix(in srgb,var(--red) 60%,transparent)}
 .fu-days{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
@@ -2171,22 +2008,88 @@ body.selmode .xf-chip{bottom:calc(var(--sab) + 92px)}
 <div id="grip" role="separator" aria-orientation="vertical" aria-label="Resize list"></div>
 
 <div id="reader">
-  <div class="rhead">
+  <div class="rbar">
     <button class="iconbtn" id="rClose" aria-label="Close message" title="Close (Esc)">
-      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
     </button>
     <button class="iconbtn" id="rBack" aria-label="Back" title="Back to the list">
-      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="m14 6-6 6 6 6"/></svg>
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m14 6-6 6 6 6"/></svg>
     </button>
+    <span class="rbar-sep" aria-hidden="true"></span>
+    <!-- Core message actions on the left; secondary actions stay in "⋯" so
+         the bar never overflows or clips an icon. -->
+    <div class="rgroup" role="group" aria-label="Message actions">
+      <button class="rbtn ico" id="rArchive" aria-label="Archive" title="Archive (e)">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="5" rx="1.4"/><path d="M5 9v9.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V9"/><path d="M10 13h4"/></svg>
+        </button>
+      <button class="rbtn ico" id="rDelete" aria-label="Delete" title="Delete (#)">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16"/><path d="M9 7V5.2A1.2 1.2 0 0 1 10.2 4h3.6A1.2 1.2 0 0 1 15 5.2V7"/><path d="M6 7v12a1.5 1.5 0 0 0 1.5 1.5h9A1.5 1.5 0 0 0 18 19V7"/><path d="M10 11v6M14 11v6"/></svg>
+        </button>
+      <button class="rbtn ico" id="rStar" aria-label="Star" aria-pressed="false" title="Star (s)">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3.6 2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8L3.5 9.8l5.9-.9Z"/></svg>
+        </button>
+      <button class="rbtn ico overflowable" id="rCategorize" aria-label="Categorize" aria-haspopup="menu" aria-expanded="false" title="Categorize (1–5 toggle, 0 clears)">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 12.2V4.5a1 1 0 0 1 1-1h7.7a1 1 0 0 1 .7.3l7.3 7.3a1 1 0 0 1 0 1.4l-7.1 7.1a1 1 0 0 1-1.4 0L3.8 12.9a1 1 0 0 1-.3-.7Z"/><circle cx="8.2" cy="8.2" r="1.3" fill="currentColor"/></svg>
+        </button>
+      <button class="rbtn ico overflowable" id="rPin" aria-label="Pin conversation" aria-pressed="false" title="Pin to the top of the list (Shift+P)">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4h6l-1 6 3 3v1.5H7V13l3-3Z"/><path d="M12 14.5V21"/></svg>
+        </button>
+      <button class="rbtn ico overflowable" id="rUnread" aria-label="Mark unread" title="Mark unread (u)">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="m3.5 7 8.5 6 8.5-6"/></svg>
+        </button>
+      <button class="rbtn ico overflowable" id="rMove" aria-label="Move to folder" title="Move (v)">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6h4l2 2.5h7A1.5 1.5 0 0 1 19 10v8a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 3 18Z"/></svg>
+        </button>
+      <button class="rbtn ico overflowable" id="rPdf" aria-label="Save as PDF" title="Save as PDF (p)">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"/><path d="M14 3v5h5"/><path d="M12 11.5v5"/><path d="m9.8 14.5 2.2 2.2 2.2-2.2"/></svg>
+        </button>
+      <!-- In the More sheet only: useful, but not every message's business. -->
+      <button class="rbtn ico menuonly" id="rSummarize" aria-label="Summarize the conversation"></button>
+      <button class="rbtn ico menuonly" id="rSnooze" aria-label="Snooze until later (b)"></button>
+      <button class="rbtn ico menuonly" id="rEml" aria-label="Download as .eml"></button>
+      <button class="rbtn ico menuonly" id="rRule" aria-label="Create rule from this message"></button>
+      <button class="rbtn ico" id="rMore" aria-haspopup="dialog" aria-expanded="false" aria-label="More actions" title="More actions">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="5" cy="12" r="1.4" fill="currentColor"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/><circle cx="19" cy="12" r="1.4" fill="currentColor"/></svg>
+        </button>
+    </div>
+    <!-- About this particular message, and only there when it applies. -->
+    <div class="rgroup ctx" role="group" aria-label="About this message">
+      <button class="rbtn lab overflowable" id="rImages" hidden aria-label="Show images" title="Show the remote images in this message">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="9" cy="10" r="1.6"/><path d="m5 18 5-5 3.5 3.5L17 13l2.5 2.5"/></svg><span class="lbl">Images</span>
+        </button>
+      <button class="rbtn lab overflowable" id="rUnsub" hidden aria-label="Unsubscribe" title="Unsubscribe from this sender">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18.5 12.5V9a6.5 6.5 0 0 0-13 0c0 6-2.5 7.5-2.5 7.5h11"/><path d="M10.3 20a2 2 0 0 0 3.4 0"/><path d="M16 18h6"/></svg><span class="lbl">Unsubscribe</span>
+        </button>
+      <button class="rbtn lab overflowable" id="rNotSpam" hidden aria-label="Not spam" title="Not spam — move it to the Inbox">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5 5 6v5.6c0 4 2.9 7.4 7 8.4 4.1-1 7-4.4 7-8.4V6Z"/><path d="m8.8 12 2.3 2.3 4.1-4.6"/></svg><span class="lbl">Not spam</span>
+        </button>
+    </div>
+    <!-- Reply actions aligned right -->
+    <div class="rreplies" role="group" aria-label="Reply">
+      <div class="rgroup morereplies">
+        <button class="rbtn ico overflowable" id="rForward" aria-label="Forward" title="Forward (f)">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 8 19 12l-4.5 4"/><path d="M19 12h-7a6 6 0 0 0-6 6v1"/></svg><span class="lbl">Forward</span>
+          </button>
+        <button class="rbtn ico overflowable" id="rReplyAll" aria-label="Reply all" title="Reply all (a)">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M7.5 8 3 12l4.5 4"/><path d="M12.5 8 8 12l4.5 4"/><path d="M8 12h7a6 6 0 0 1 6 6v1"/></svg><span class="lbl">Reply all</span>
+          </button>
+        <button class="rbtn ico overflowable" id="rReplyAI" aria-label="Reply all, written for you" title="Reply all, with the reply already written (Shift+A)">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M7 9 2.5 13l4.5 4"/><path d="M12 9l-4.5 4 4.5 4"/><path d="M7.5 13h7a6 6 0 0 1 6 6v.5"/><path d="m19 3.4.8 1.6 1.6.8-1.6.8-.8 1.6-.8-1.6-1.6-.8 1.6-.8z" fill="currentColor"/></svg>
+          </button>
+      </div>
+      <button class="rbtn aireply" id="rReplyOneAI" aria-label="Reply, written for you" title="Reply to the sender, with the reply already written (Shift+R)">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 9 4 13l4.5 4"/><path d="M4.5 13h8a6 6 0 0 1 6 6v.5"/><path d="m19 3.4.8 1.6 1.6.8-1.6.8-.8 1.6-.8-1.6-1.6-.8 1.6-.8z" fill="currentColor"/></svg><span class="lbl">AI Reply</span>
+        </button>
+      <button class="rbtn acc" id="rReply">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 9 4 13.5 9.5 18"/><path d="M4 13.5h9a7 7 0 0 0 7-7V5"/></svg>Reply
+        </button>
+    </div>
+  </div>
+  <div class="rhead">
     <div class="mi-info">
       <div class="rsubj" id="rSubj" dir="auto">—</div>
       <div class="rmeta" id="rMeta">—</div>
       <div class="rcats" id="rCats" hidden></div>
-      <!-- The only way to say "these buttons are about the conversation, not
-           this one message", and it sits with the subject it qualifies.
-           Inside the block with the subject and the meta so that on a narrow
-           header it can share a row with them instead of taking a column of
-           its own from all three. -->
       <button class="tscope" id="rScope" aria-pressed="false"
         title="Decide whether Archive, Delete and Move act on this message or on the whole conversation">
         <span id="rScopeLbl">Actions: this message</span>
@@ -2216,82 +2119,6 @@ body.selmode .xf-chip{bottom:calc(var(--sab) + 92px)}
     <iframe id="rframe" title="Message body" sandbox="allow-popups allow-popups-to-escape-sandbox" referrerpolicy="no-referrer"></iframe>
   </div>
   <div class="attbar" id="rAtts"></div>
-  <div class="rbar">
-    <!-- What you do to the message, on the left, Delete first and in red.
-         `.overflowable` folds behind "⋯" below 900px; Delete, Archive and
-         Star stay, so the thing you reach for blind is where you left it. -->
-    <div class="rgroup" role="group" aria-label="Message actions">
-      <!-- `#` is bound to Delete. It used to be printed on the title and
-           pressed by nobody, because there was nothing behind it. -->
-      <button class="rbtn ico" id="rDelete" aria-label="Delete" title="Delete (#)">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16"/><path d="M9 7V5.2A1.2 1.2 0 0 1 10.2 4h3.6A1.2 1.2 0 0 1 15 5.2V7"/><path d="M6 7v12a1.5 1.5 0 0 0 1.5 1.5h9A1.5 1.5 0 0 0 18 19V7"/><path d="M10 11v6M14 11v6"/></svg>
-        </button>
-      <button class="rbtn ico" id="rArchive" aria-label="Archive" title="Archive (e)">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="5" rx="1.4"/><path d="M5 9v9.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V9"/><path d="M10 13h4"/></svg>
-        </button>
-      <button class="rbtn ico" id="rStar" aria-label="Star" aria-pressed="false" title="Star (s)">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3.6 2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8L3.5 9.8l5.9-.9Z"/></svg>
-        </button>
-      <button class="rbtn ico overflowable" id="rCategorize" aria-label="Categorize" aria-haspopup="menu" aria-expanded="false" title="Categorize (1–5 toggle, 0 clears)">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 12.2V4.5a1 1 0 0 1 1-1h7.7a1 1 0 0 1 .7.3l7.3 7.3a1 1 0 0 1 0 1.4l-7.1 7.1a1 1 0 0 1-1.4 0L3.8 12.9a1 1 0 0 1-.3-.7Z"/><circle cx="8.2" cy="8.2" r="1.3" fill="currentColor"/></svg>
-        </button>
-      <button class="rbtn ico overflowable" id="rPin" aria-label="Pin conversation" aria-pressed="false" title="Pin to the top of the list (Shift+P)">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4h6l-1 6 3 3v1.5H7V13l3-3Z"/><path d="M12 14.5V21"/></svg>
-        </button>
-      <button class="rbtn ico overflowable" id="rUnread" aria-label="Mark unread" title="Mark unread (u)">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="m3.5 7 8.5 6 8.5-6"/></svg>
-        </button>
-      <button class="rbtn ico overflowable" id="rMove" aria-label="Move to folder" title="Move (v)">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6h4l2 2.5h7A1.5 1.5 0 0 1 19 10v8a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 3 18Z"/></svg>
-        </button>
-      <button class="rbtn ico overflowable" id="rPdf" aria-label="Save as PDF" title="Save as PDF (p)">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"/><path d="M14 3v5h5"/><path d="M12 11.5v5"/><path d="m9.8 14.5 2.2 2.2 2.2-2.2"/></svg>
-        </button>
-      <!-- In the More sheet only: useful, but not every message's business. -->
-      <button class="rbtn ico menuonly" id="rSummarize" aria-label="Summarize the conversation"></button>
-      <button class="rbtn ico menuonly" id="rSnooze" aria-label="Snooze until later (b)"></button>
-      <button class="rbtn ico menuonly" id="rEml" aria-label="Download as .eml"></button>
-      <button class="rbtn ico menuonly" id="rRule" aria-label="Create rule from this message"></button>
-      <button class="rbtn ico" id="rMore" aria-haspopup="dialog" aria-expanded="false" aria-label="More actions" title="More actions">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="5" cy="12" r="1.4" fill="currentColor"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/><circle cx="19" cy="12" r="1.4" fill="currentColor"/></svg>
-        </button>
-    </div>
-    <!-- About this particular message, and only there when it applies. -->
-    <div class="rgroup ctx" role="group" aria-label="About this message">
-      <!-- Named like its two neighbours. Its word is hidden below 860px, and
-           without a label the button was then a picture with no name. -->
-      <button class="rbtn lab overflowable" id="rImages" hidden aria-label="Show images" title="Show the remote images in this message">
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="9" cy="10" r="1.6"/><path d="m5 18 5-5 3.5 3.5L17 13l2.5 2.5"/></svg><span class="lbl">Images</span>
-        </button>
-      <button class="rbtn lab overflowable" id="rUnsub" hidden aria-label="Unsubscribe" title="Unsubscribe from this sender">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18.5 12.5V9a6.5 6.5 0 0 0-13 0c0 6-2.5 7.5-2.5 7.5h11"/><path d="M10.3 20a2 2 0 0 0 3.4 0"/><path d="M16 18h6"/></svg><span class="lbl">Unsubscribe</span>
-        </button>
-      <button class="rbtn lab overflowable" id="rNotSpam" hidden aria-label="Not spam" title="Not spam — move it to the Inbox">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5 5 6v5.6c0 4 2.9 7.4 7 8.4 4.1-1 7-4.4 7-8.4V6Z"/><path d="m8.8 12 2.3 2.3 4.1-4.6"/></svg><span class="lbl">Not spam</span>
-        </button>
-    </div>
-    <!-- Every way of answering, together on the right: forward and the two
-         reply-alls in one capsule, then the written reply, then Reply. -->
-    <div class="rreplies" role="group" aria-label="Reply">
-      <div class="rgroup morereplies">
-        <button class="rbtn ico overflowable" id="rForward" aria-label="Forward" title="Forward (f)">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 8 19 12l-4.5 4"/><path d="M19 12h-7a6 6 0 0 0-6 6v1"/></svg><span class="lbl">Forward</span>
-          </button>
-        <button class="rbtn ico overflowable" id="rReplyAll" aria-label="Reply all" title="Reply all (a)">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7.5 8 3 12l4.5 4"/><path d="M12.5 8 8 12l4.5 4"/><path d="M8 12h7a6 6 0 0 1 6 6v1"/></svg><span class="lbl">Reply all</span>
-          </button>
-        <button class="rbtn ico overflowable" id="rReplyAI" aria-label="Reply all, written for you" title="Reply all, with the reply already written (Shift+A)">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 9 2.5 13l4.5 4"/><path d="M12 9l-4.5 4 4.5 4"/><path d="M7.5 13h7a6 6 0 0 1 6 6v.5"/><path d="m19 3.4.8 1.6 1.6.8-1.6.8-.8 1.6-.8-1.6-1.6-.8 1.6-.8z" fill="currentColor"/></svg>
-          </button>
-      </div>
-      <button class="rbtn aireply" id="rReplyOneAI" aria-label="Reply, written for you" title="Reply to the sender, with the reply already written (Shift+R)">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 9 4 13l4.5 4"/><path d="M4.5 13h8a6 6 0 0 1 6 6v.5"/><path d="m19 3.4.8 1.6 1.6.8-1.6.8-.8 1.6-.8-1.6-1.6-.8 1.6-.8z" fill="currentColor"/></svg><span class="lbl">AI Reply</span>
-        </button>
-      <button class="rbtn acc" id="rReply">
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 9 4 13.5 9.5 18"/><path d="M4 13.5h9a7 7 0 0 0 7-7V5"/></svg>Reply
-        </button>
-    </div>
-  </div>
 </div>
 
 <!-- ── people: the address book ──
@@ -3340,7 +3167,7 @@ function busy(delta) {
  * Which build this page is. Matches SHELL in sw.js and CLIENT_SHELL in the
  * Worker; every API call says it, and every reply says what it should be.
  */
-const CLIENT = "v91";
+const CLIENT = "v92";
 
 /**
  * How long a request may go unanswered before it is given up on.
@@ -4924,8 +4751,8 @@ function frameDoc(body, images) {
 ${frameCsp(images)}
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <base target="_blank">
-<style>body{margin:18px 20px;font:15px/1.58 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",system-ui,sans-serif;color:#16161a;background:#fff;word-break:break-word}
-body:not(:has(table,center)){max-width:64ch}
+<style>body{margin:20px 24px;font:15px/1.6 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",system-ui,sans-serif;color:#111114;background:#fff;word-break:break-word}
+body:not(:has(table,center)){max-width:68ch}
 p{margin:0 0 .9em}p:last-child{margin-bottom:0}
 blockquote{margin:.8em 0;padding:0 0 0 12px;border-left:2px solid #d5d5dc;color:#5b5b66}
 img{max-width:100%;height:auto}a{color:#1f6fd0}${themed}</style></head><body>${body}</body></html>`;
