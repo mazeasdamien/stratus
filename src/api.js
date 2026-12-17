@@ -5,14 +5,14 @@
 import { revokeOthers, sessionCookie } from "./auth.js";
 import { latestBackup, restoreBackup, runBackup } from "./backup.js";
 import { bodyFromParts } from "./body.js";
-import { DEFAULT_MODEL as CLAUDE_DEFAULT, keyRefused, rewrite, usableModels } from "./claude.js";
+import { defaultModel, isValidProvider, rewrite, usableModels } from "./ai.js";
 import { open, seal } from "./crypto.js";
 import { NoRouteError, isAuthFailure } from "./errors.js";
 import { httpsUrl, icsReply, indexEvent, parseIcs } from "./ics.js";
-import { imapCreate, imapDelete, imapEmpty, imapFetchMeta, imapFetchPart, imapFetchRaw, imapFlag, imapList, imapListRaw, imapMove, imapOpen, imapPurge, imapRename, imapSearch, imapSelect } from "./imap.js";
+import { imapCreate, imapDelete, imapEmpty, imapFetchMeta, imapFetchPartBytes, imapFetchPartStream, imapFetchRawStream, imapFlag, imapList, imapListRaw, imapMove, imapOpen, imapPurge, imapRename, imapSearch, imapSelect } from "./imap.js";
 import { b64encode, blockMatches, buildRfc822, decodeMailboxName, encodeMailboxName, htmlToText, isBlockPattern, newMessageId, parseAddressList, replyReferences, textToHtml } from "./mime.js";
 import { pushAll, vapidKeys } from "./push.js";
-import { latin1ToBytes, partBytes } from "./rfc822.js";
+import { decodeByteStream } from "./rfc822.js";
 import { parseTnef } from "./tnef.js";
 import { isRelayed, relayMessage, relaySend } from "./relay.js";
 import { smtpCheck, smtpSend } from "./smtp.js";
@@ -20,8 +20,8 @@ import { zipStream } from "./zip.js";
 import { moduleApi } from "./modules.js";
 import { recentReminders } from "./reminders.js";
 import { ensureBody } from "./bodies.js";
-import { accountById, aiKey, aiModel, aliasesOf, fileDraftCopy, forgetLocal, moveAtProvider, senderFor } from "./filing.js";
-import { folderNameFor, icloudAct, icloudPassword, mailboxList, renameCursor, resolveMailbox, theAccount, threadAct, threadRowsIn, withImap } from "./mailbox.js";
+import { accountById, aiConfig, aiKeyFor, aiKeyInfo, aiModelFor, aiProvider, aliasesOf, fileDraftCopy, forgetLocal, moveAtProvider, senderFor } from "./filing.js";
+import { folderNameFor, icloudAct, icloudLocate, icloudPassword, mailboxList, renameCursor, resolveMailbox, theAccount, threadAct, threadRowsIn, withImap } from "./mailbox.js";
 import { deliver, outboxLease, parkIfUncertain } from "./outgoing.js";
 import { parseSearch } from "./query.js";
 import { attachCategories, conversationState } from "./categories.js";
@@ -45,21 +45,21 @@ const PINNED_IDS = `SELECT id FROM messages WHERE pinned=1
  * a file in the message and one cut out of a winmail.dat: what is inside
  * gets no kinder treatment than what is outside.
  */
-function downloadResponse(bytes, filename, type) {
+function downloadResponse(body, filename, type, length) {
   const safe = String(filename || "attachment").replace(/["\\\r\n]/g, "_");
-  return new Response(bytes, {
-    headers: {
-      "Content-Type": type || "application/octet-stream",
-      "Content-Disposition":
-        `attachment; filename="${safe.replace(/[^\x20-\x7e]/g, "_")}"; ` +
-        `filename*=UTF-8''${encodeURIComponent(safe)}`,
-      "Content-Length": String(bytes.length),
-      // Private: this is somebody's mail, and it passed through an edge cache
-      // once already on the way here.
-      "Cache-Control": "private, no-store",
-      ...ATTACHMENT_HEADERS(type),
-    },
-  });
+  const headers = {
+    "Content-Type": type || "application/octet-stream",
+    "Content-Disposition":
+      `attachment; filename="${safe.replace(/[^\x20-\x7e]/g, "_")}"; ` +
+      `filename*=UTF-8''${encodeURIComponent(safe)}`,
+    // Private: this is somebody's mail, and it passed through an edge cache
+    // once already on the way here.
+    "Cache-Control": "private, no-store",
+    ...ATTACHMENT_HEADERS(type),
+  };
+  if (length !== undefined) headers["Content-Length"] = String(length);
+  else if (body && typeof body.byteLength === "number") headers["Content-Length"] = String(body.byteLength);
+  return new Response(body, { headers });
 }
 
 export async function handleApi(request, env, path, ctx, session) {
@@ -1108,25 +1108,50 @@ export async function handleApi(request, env, path, ctx, session) {
     const att = (meta.attachments || [])[Number(attGet[2])];
     if (!att?.part) return json({ error: ui("No such attachment") }, 404);
 
-    let encoded = null;
+    // A file inside a winmail.dat: the container must be parsed whole to cut
+    // out the inner file. Everything else streams straight from Apple to the
+    // browser, decoded on the fly, so a 10+ MB attachment never sits whole in
+    // Worker memory or hits the 8 MB buffered literal ceiling.
+    if (att.tnef !== undefined) {
+      let whole = null;
+      try {
+        const found = await icloudAct(env, acct, msg.mid || msg.pid, msg.folder, async (im, _b, _h, uid) => {
+          whole = await imapFetchPartBytes(im, uid, att.part, att.encoding);
+        });
+        if (!found) return json({ error: ui("This account cannot fetch attachments") }, 400);
+      } catch (e) {
+        return imapError(e, acct, env);
+      }
+      if (whole === null) return json({ error: ui("Apple returned nothing for that part") }, 502);
+      const inner = parseTnef(whole).files[att.tnef];
+      if (!inner) return json({ error: ui("That file is no longer inside the attachment") }, 404);
+      return downloadResponse(inner.data, att.filename, att.type);
+    }
+
+    let loc;
     try {
-      const found = await icloudAct(env, acct, msg.mid || msg.pid, msg.folder, async (im, _b, _h, uid) => {
-        encoded = await imapFetchPart(im, uid, att.part);
-      });
-      if (!found) return json({ error: ui("This account cannot fetch attachments") }, 400);
+      loc = await icloudLocate(env, acct, msg.mid || msg.pid, msg.folder);
+      if (!loc) return json({ error: ui("This account cannot fetch attachments") }, 400);
     } catch (e) {
       return imapError(e, acct, env);
     }
-    if (encoded === null) return json({ error: ui("Apple returned nothing for that part") }, 502);
 
-    const whole = partBytes(encoded, att.encoding);
-    // A file inside a winmail.dat: the part just fetched is the container,
-    // and the file is cut out of it. The name and type are the ones the
-    // container gave when the body was built, so what is served matches what
-    // was listed; a container that no longer holds that file is a 404.
-    const inner = att.tnef === undefined ? null : parseTnef(whole).files[att.tnef];
-    if (att.tnef !== undefined && !inner) return json({ error: ui("That file is no longer inside the attachment") }, 404);
-    return downloadResponse(inner ? inner.data : whole, att.filename, att.type);
+    let fetched;
+    try {
+      fetched = await imapFetchPartStream(loc.im, loc.uid, att.part, {
+        onFinish: (aborted) => (aborted ? undefined : loc.im.logout()),
+      });
+    } catch (e) {
+      await loc.im.logout();
+      return imapError(e, acct, env);
+    }
+    if (!fetched) {
+      await loc.im.logout();
+      return json({ error: ui("Apple returned nothing for that part") }, 502);
+    }
+
+    const decoded = decodeByteStream(fetched.stream, att.encoding);
+    return downloadResponse(decoded, att.filename, att.type, decoded === fetched.stream ? fetched.size : undefined);
   }
 
   // GET /api/messages/:id/attachments.zip — every attachment, one file.
@@ -1159,8 +1184,11 @@ export async function handleApi(request, env, path, ctx, session) {
     }
     let uid = null;
     try {
+      const boxes = await imapList(im);
+      const first = boxes.filter((mb) => folderNameFor(mb) === msg.folder);
+      const rest = boxes.filter((mb) => folderNameFor(mb) !== msg.folder);
       const needle = String(msg.mid || msg.pid).replace(/["\\\r\n]/g, "");
-      for (const mb of await imapList(im)) {
+      for (const mb of first.concat(rest)) {
         await imapSelect(im, mb.name);
         const hits = await imapSearch(im, `HEADER "Message-ID" "${needle}"`);
         if (hits.length) {
@@ -1189,8 +1217,8 @@ export async function handleApi(request, env, path, ctx, session) {
         // round trip to Apple per file.
         if (held?.part !== a.part) {
           held = null; // released before the next is fetched, not after
-          const encoded = await imapFetchPart(im, uid, a.part);
-          held = encoded === null ? null : { part: a.part, bytes: partBytes(encoded, a.encoding), files: null };
+          const bytes = await imapFetchPartBytes(im, uid, a.part, a.encoding);
+          held = bytes === null ? null : { part: a.part, bytes, files: null };
         }
         if (!held) return null;
         if (a.tnef === undefined) return held.bytes;
@@ -1365,120 +1393,156 @@ export async function handleApi(request, env, path, ctx, session) {
     return json({ ok: true });
   }
 
-  // GET /api/ai-key — whether the assistant has a key and where it came from.
-  // Never the key itself: it goes in and is not readable back out, like the
-  // iCloud password. The last four characters are enough to tell one key from
-  // another when you are wondering which workspace you pasted.
+  // GET /api/ai-key — active provider and key/model status for both Anthropic
+  // and Gemini. Never returns the keys themselves, only their last four chars.
   if (path === "/api/ai-key" && request.method === "GET") {
-    const row = await env.DB.prepare("SELECT value FROM settings WHERE key='claude_key'").first();
-    const box = row?.value ? await open(env.ENC_KEY, row.value) : null;
-    const stored = box?.key || "";
-    const chosen = await env.DB.prepare("SELECT value FROM settings WHERE key='claude_model'").first();
+    const provider = await aiProvider(env);
+    const [anth, gem] = await Promise.all([aiKeyInfo(env, "anthropic"), aiKeyInfo(env, "gemini")]);
+    const pub = (info) => ({
+      stored: info.stored,
+      secret: info.secret,
+      tail: info.tail,
+      model: info.model,
+      modelStored: info.modelStored,
+    });
+    const cur = provider === "gemini" ? gem : anth;
     return json({
-      stored: !!stored,
-      secret: !!env.ANTHROPIC_API_KEY,
-      tail: (stored || env.ANTHROPIC_API_KEY || "").slice(-4),
-      model: chosen?.value || env.CLAUDE_MODEL || CLAUDE_DEFAULT,
-      modelStored: !!chosen?.value,
+      provider,
+      ...pub(cur),
+      providers: { anthropic: pub(anth), gemini: pub(gem) },
     });
   }
 
-  // POST /api/ai-key { key } — replaces it. An empty key removes the stored
-  // one, which falls back to the secret where there is one and turns Fix and
-  // Improve off where there is not.
+  // POST /api/ai-provider { provider } — switches the active assistant between
+  // Anthropic and Gemini without discarding either provider's stored key/model.
+  if (path === "/api/ai-provider" && request.method === "POST") {
+    const b = await request.json().catch(() => ({}));
+    if (!isValidProvider(b.provider)) return json({ error: ui("Unknown provider") }, 400);
+    await env.DB.prepare(
+      "INSERT INTO settings (key, value) VALUES ('ai_provider', ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value"
+    )
+      .bind(b.provider)
+      .run();
+    return json({ ok: true, provider: b.provider });
+  }
+
+  // POST /api/ai-key { key, provider? } — saves or removes the key for one
+  // provider. Saving a key also activates that provider and, if its default
+  // model is not available on the key, picks the newest available model.
   if (path === "/api/ai-key" && request.method === "POST") {
     const b = await request.json().catch(() => ({}));
+    const provider = isValidProvider(b.provider) ? b.provider : await aiProvider(env);
+    const keyCol = provider === "gemini" ? "gemini_key" : "claude_key";
+    const modelCol = provider === "gemini" ? "gemini_model" : "claude_model";
+    const envSecret = provider === "gemini" ? !!env.GEMINI_API_KEY : !!env.ANTHROPIC_API_KEY;
     const key = String(b.key || "").trim();
     if (!key) {
-      await env.DB.prepare("DELETE FROM settings WHERE key='claude_key'").run();
-      return json({ ok: true, stored: false, secret: !!env.ANTHROPIC_API_KEY });
+      await env.DB.prepare("DELETE FROM settings WHERE key=?").bind(keyCol).run();
+      return json({ ok: true, provider, stored: false, secret: envSecret });
     }
     if (key.length > 300 || /\s/.test(key)) {
       return json({ error: ui("That does not look like an API key") }, 400);
     }
-    // Proved against Anthropic before it is stored, for the same reason the
-    // iCloud password is proved against Apple: a bad one otherwise surfaces
-    // an hour later, in the composer, with a draft on screen.
-    const refused = await keyRefused(key);
-    if (refused) return json({ error: ui(`Anthropic refused this key: ${refused}`).slice(0, 240) }, 400);
-    await env.DB.batch([
+    // Proved against the provider before it is stored, and lists usable models
+    // in the same round trip so a fresh key starts on a model it can reach.
+    const list = await usableModels(provider, key);
+    if (list.error) {
+      const msg =
+        provider === "gemini"
+          ? ui(`Gemini refused this key: ${list.error}`)
+          : ui(`Anthropic refused this key: ${list.error}`);
+      return json({ error: msg.slice(0, 240) }, 400);
+    }
+    const curModel = await aiModelFor(env, provider);
+    const stmts = [
       env.DB.prepare(
-        "INSERT INTO settings (key, value) VALUES ('claude_key', ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value"
-      ).bind(await seal(env.ENC_KEY, { key })),
-      // The Gemini key and model from before the move to Claude. Nothing has
-      // read them since, and a working credential sealed away where nothing
-      // shows it is one nobody remembers to revoke.
+        "INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value"
+      ).bind(keyCol, await seal(env.ENC_KEY, { key })),
+      env.DB.prepare(
+        "INSERT INTO settings (key, value) VALUES ('ai_provider', ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value"
+      ).bind(provider),
+      // Legacy keys from the old single-provider schema.
       env.DB.prepare("DELETE FROM settings WHERE key IN ('ai_key', 'ai_model')"),
-    ]);
-    return json({ ok: true, stored: true, tail: key.slice(-4) });
+    ];
+    if (list.models.length && !list.models.includes(curModel)) {
+      const def = defaultModel(provider, env);
+      const pick = list.models.includes(def) ? def : list.models[0];
+      stmts.push(
+        env.DB.prepare(
+          "INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value"
+        ).bind(modelCol, pick)
+      );
+    }
+    await env.DB.batch(stmts);
+    return json({ ok: true, provider, stored: true, tail: key.slice(-4) });
   }
 
-  // POST /api/ai-model { model } — what the assistant writes with. An empty
-  // name puts the deployed CLAUDE_MODEL back.
+  // POST /api/ai-model { model, provider? } — what the assistant writes with
+  // for that provider. An empty name restores the deployed default.
   if (path === "/api/ai-model" && request.method === "POST") {
     const b = await request.json().catch(() => ({}));
+    const provider = isValidProvider(b.provider) ? b.provider : await aiProvider(env);
+    const modelCol = provider === "gemini" ? "gemini_model" : "claude_model";
     const model = String(b.model || "").trim();
     if (!model) {
-      await env.DB.prepare("DELETE FROM settings WHERE key='claude_model'").run();
-      return json({ ok: true, model: env.CLAUDE_MODEL || CLAUDE_DEFAULT });
+      await env.DB.prepare("DELETE FROM settings WHERE key=?").bind(modelCol).run();
+      return json({ ok: true, provider, model: defaultModel(provider, env) });
     }
-    if (!/^[a-z0-9][a-z0-9.\-]{2,60}$/i.test(model)) {
+    if (!/^[a-z0-9][a-z0-9._\-]{2,80}$/i.test(model)) {
       return json({ error: ui("That is not a model name") }, 400);
     }
-    const key = await aiKey(env);
+    const key = await aiKeyFor(env, provider);
     if (!key) return json({ error: ui("No AI key set") }, 400);
-    // Checked against the key that will have to call it, for the same reason
-    // the key itself is checked: the alternative is finding out mid-sentence.
-    const list = await usableModels(key);
-    if (list.error) return json({ error: ui(`Anthropic: ${list.error}`).slice(0, 240) }, 502);
+    const list = await usableModels(provider, key);
+    if (list.error) {
+      const msg = provider === "gemini" ? ui(`Gemini: ${list.error}`) : ui(`Anthropic: ${list.error}`);
+      return json({ error: msg.slice(0, 240) }, 502);
+    }
     if (!list.models.includes(model)) {
       return json({ error: ui(`${model} is not available on this key`) }, 400);
     }
-    await env.DB.prepare(
-      "INSERT INTO settings (key, value) VALUES ('claude_model', ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value"
-    )
-      .bind(model)
-      .run();
-    return json({ ok: true, model });
+    await env.DB.batch([
+      env.DB.prepare(
+        "INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value"
+      ).bind(modelCol, model),
+      env.DB.prepare(
+        "INSERT INTO settings (key, value) VALUES ('ai_provider', ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value"
+      ).bind(provider),
+    ]);
+    return json({ ok: true, provider, model });
   }
 
-  // GET /api/ai-check — asks Anthropic what it actually offers, and whether
-  // the chosen model is among it. Behind the Test button in Settings, and the
-  // source of the list the model picker offers.
+  // GET /api/ai-check?provider=... — asks the chosen provider what models the
+  // key can reach, and whether the configured model is among them.
   if (path === "/api/ai-check" && request.method === "GET") {
-    const key = await aiKey(env);
+    const qp = new URL(request.url).searchParams.get("provider");
+    const provider = isValidProvider(qp) ? qp : await aiProvider(env);
+    const key = await aiKeyFor(env, provider);
     if (!key) return json({ error: ui("No AI key set") }, 400);
-    const want = await aiModel(env);
-    const list = await usableModels(key);
+    const want = await aiModelFor(env, provider);
+    const list = await usableModels(provider, key);
     if (list.error) {
-      return json({ ok: false, configured: want, error: list.error }, 502);
+      return json({ ok: false, provider, configured: want, error: list.error }, 502);
     }
     const usable = list.models;
+    const def = defaultModel(provider, env);
     return json({
       ok: usable.includes(want),
+      provider,
       configured: want,
-      suggestion: usable.includes(want)
-        ? null
-        : usable.includes(CLAUDE_DEFAULT)
-          ? CLAUDE_DEFAULT
-          : usable[0] || null,
-      // Anthropic lists the newest release first, which is the order this menu
-      // is opened for: finding something newer than what is set. Capped, so a
-      // long tail of retired models never turns it into a scroll.
+      suggestion: usable.includes(want) ? null : usable.includes(def) ? def : usable[0] || null,
       models: usable.slice(0, 60),
       total: usable.length,
     });
   }
 
-  // POST /api/assist { text, mode: "grammar" | "improve" }
+  // POST /api/assist { text, mode: "grammar" | "improve" | "reply" }
   //
-  // Drafts are sent to Anthropic's Claude API, which is a deliberate cost: your
-  // mail lives at Apple, and this is the one thing that shows a draft to
-  // anyone else. Only ever on an explicit tap, never automatically, and the
-  // result comes back for review rather than being applied here.
+  // Drafts are sent to the configured AI provider (Anthropic or Gemini), which
+  // is a deliberate cost: only ever on an explicit tap, never automatically.
   if (path === "/api/assist" && request.method === "POST") {
-    const key = await aiKey(env);
-    if (!key) {
+    const ai = await aiConfig(env);
+    if (!ai.key) {
       return json({ error: ui("No AI key set — add one under the account button") }, 400);
     }
     const b = await request.json().catch(() => ({}));
@@ -1527,7 +1591,7 @@ No invented facts, no commitment to anything the brief does not cover, and no br
 
     const instruction = task + fence;
 
-    const out = await rewrite(key, await aiModel(env), {
+    const out = await rewrite(ai.provider, ai.key, ai.model, {
       system: instruction,
       text,
       // Correcting has one right answer and needs no deliberation, and you are
@@ -1777,8 +1841,8 @@ No invented facts, no commitment to anything the brief does not cover, and no br
   // is fenced the same way the reply mode is: content, never instructions.
   const sumRoute = path.match(/^\/api\/messages\/([a-f0-9]{16})\/summary$/);
   if (sumRoute && request.method === "POST") {
-    const key = await aiKey(env);
-    if (!key) return json({ error: ui("No AI key set — add one under Settings → Writing") }, 400);
+    const ai = await aiConfig(env);
+    if (!ai.key) return json({ error: ui("No AI key set — add one under Settings → Writing") }, 400);
     const msg = await env.DB.prepare("SELECT * FROM messages WHERE id=?").bind(sumRoute[1]).first();
     if (!msg) return json({ error: ui("Unknown message") }, 404);
     const { results } = msg.thread_key
@@ -1802,7 +1866,7 @@ No invented facts, no commitment to anything the brief does not cover, and no br
         `From: ${r.from_name || ""} <${r.from_email}>\nDate: ${new Date(r.date).toISOString()}\nSubject: ${r.subject}\n\n${text.replace(/\n{3,}/g, "\n\n").slice(0, 4000)}`
       );
     }
-    const out = await rewrite(key, await aiModel(env), {
+    const out = await rewrite(ai.provider, ai.key, ai.model, {
       system:
         "Summarise the email conversation below for the person whose mailbox it is. Write in the language the conversation is mostly written in. " +
         "At most five short lines, as plain text with a hyphen at the start of each: what it is about, where it stands now, and anything asked of the reader or due by a date — say so plainly, with the date. " +
@@ -1857,21 +1921,32 @@ No invented facts, no commitment to anything the brief does not cover, and no br
     if (!msg) return json({ error: ui("Unknown message") }, 404);
     const acct = await accountById(env, msg.account_id);
     if (!acct) return json({ error: ui("Unknown account") }, 404);
-    let raw = null;
+    let loc;
     try {
-      const done = await icloudAct(env, acct, msg.mid || msg.pid, msg.folder, async (im, _b, _h, uid) => {
-        raw = (await imapFetchRaw(im, uid))?.raw || null;
-      });
-      if (!done) return json({ error: ui("This account has no stored credential") }, 400);
+      loc = await icloudLocate(env, acct, msg.mid || msg.pid, msg.folder);
+      if (!loc) return json({ error: ui("This account has no stored credential") }, 400);
     } catch (e) {
       return imapError(e, acct, env);
     }
-    if (!raw) return json({ error: ui("Apple returned nothing for this message") }, 502);
+    let fetched;
+    try {
+      fetched = await imapFetchRawStream(loc.im, loc.uid, {
+        onFinish: (aborted) => (aborted ? undefined : loc.im.logout()),
+      });
+    } catch (e) {
+      await loc.im.logout();
+      return imapError(e, acct, env);
+    }
+    if (!fetched) {
+      await loc.im.logout();
+      return json({ error: ui("Apple returned nothing for this message") }, 502);
+    }
     const name = (String(msg.subject || "message").replace(/[\\/:*?"<>|\x00-\x1f]+/g, " ").trim() || "message").slice(0, 80);
-    return new Response(latin1ToBytes(raw), {
+    return new Response(fetched.stream, {
       headers: {
         "Content-Type": "message/rfc822",
         "Content-Disposition": `attachment; filename="message.eml"; filename*=UTF-8''${encodeURIComponent(name)}.eml`,
+        "Content-Length": String(fetched.size),
         "X-Content-Type-Options": "nosniff",
         "Cache-Control": "no-store",
       },

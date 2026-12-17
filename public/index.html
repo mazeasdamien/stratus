@@ -2270,15 +2270,19 @@ body.selmode .xf-chip{bottom:calc(var(--sab) + 92px)}
     <button class="cta" id="sigOpen" style="background:var(--elev2);color:var(--t1);margin-top:0">Signatures&hellip;</button>
     <div class="sh-s" id="sigSummary" style="margin:6px 0 0;font-size:12px">&mdash;</div>
     <div class="sh-s" style="margin:14px 0 6px">Writing assistant</div>
+    <div class="chips" id="aiProviderPick" role="group" aria-label="Provider" style="margin-bottom:10px">
+      <button class="pill on" type="button" data-ai-provider="anthropic" aria-pressed="true">Anthropic</button>
+      <button class="pill" type="button" data-ai-provider="gemini" aria-pressed="false">Gemini</button>
+    </div>
     <div class="sh-s" id="aiKeyState" style="margin:0 0 8px;font-size:12px">&mdash;</div>
-    <div class="field"><input id="aiKeyInput" type="password" placeholder="Anthropic API key" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
+    <div class="field"><input id="aiKeyInput" type="password" placeholder="API key" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
     <div class="formerr" id="aiKeyErr"></div>
     <button class="cta" id="aiKeySave" style="background:var(--elev2);color:var(--t1)">Save key</button>
     <button class="ghost" id="aiKeyClear" hidden style="width:100%;justify-content:center;min-height:34px">Remove the stored key</button>
     <div class="sh-s" style="margin:12px 0 6px">Model</div>
     <div class="field"><select id="aiModel" aria-label="Model"></select></div>
     <button class="ghost" id="aiKeyTest" style="width:100%;justify-content:center;min-height:34px">Test the key and list the models</button>
-    <div class="sh-s" style="margin:8px 0 0;font-size:12px">Write reply, Fix spelling and Improve in the composer send that message to Anthropic's Claude API, and this is the key and the model they use. Select some text first and only that is rewritten. The key is checked with Anthropic before it is kept, sealed in the database like the iCloud password, and never shown again &mdash; only its last four characters. Test asks Anthropic what this key can actually reach; the menu only offers what came back.</div>
+    <div class="sh-s" style="margin:8px 0 0;font-size:12px">Write reply, Fix spelling and Improve in the composer send that message to Anthropic or Gemini, and this is the key and the model they use. Select some text first and only that is rewritten. Each provider keeps its own key and model, checked before it is kept, sealed in the database like the iCloud password, and never shown again &mdash; only its last four characters. Test asks the provider what this key can actually reach; the menu only offers what came back.</div>
   </section>
 
   <section class="setsec" data-set="notify" role="tabpanel" aria-label="Notifications" hidden>
@@ -2443,7 +2447,7 @@ body.selmode .xf-chip{bottom:calc(var(--sab) + 92px)}
     <dt><kbd>v</kbd></dt><dd>Move to a folder</dd>
     <dt><kbd>b</kbd></dt><dd>Snooze until later</dd>
     <dt><kbd>r</kbd> <kbd>a</kbd> <kbd>f</kbd></dt><dd>Reply, reply all, forward</dd>
-    <dt><kbd>R</kbd> <kbd>A</kbd></dt><dd>Reply, reply all &mdash; written by Claude</dd>
+    <dt><kbd>R</kbd> <kbd>A</kbd></dt><dd>Reply, reply all &mdash; written by AI</dd>
     <dt><kbd>p</kbd></dt><dd>Save as PDF</dd>
     <dt><kbd>z</kbd></dt><dd>Undo the last action</dd>
     <dt><kbd>Ctrl</kbd> <kbd>Enter</kbd></dt><dd>Send (with five seconds to undo)</dd>
@@ -3167,7 +3171,7 @@ function busy(delta) {
  * Which build this page is. Matches SHELL in sw.js and CLIENT_SHELL in the
  * Worker; every API call says it, and every reply says what it should be.
  */
-const CLIENT = "v92";
+const CLIENT = "v93";
 
 /**
  * How long a request may go unanswered before it is given up on.
@@ -8697,42 +8701,70 @@ $("#sgSave").addEventListener("click", async (e) => {
  * Write-only, like the app password: what comes back is whether a key is set
  * and its last four characters, never the key.
  */
-async function refreshAiKey() {
+let aiState = null;
+let aiView = "anthropic";
+
+function renderAiProvider(provider) {
+  aiView = provider === "gemini" ? "gemini" : "anthropic";
+  document.querySelectorAll("#aiProviderPick [data-ai-provider]").forEach((b) => {
+    const on = b.dataset.aiProvider === aiView;
+    b.classList.toggle("on", on);
+    b.setAttribute("aria-pressed", String(on));
+  });
   const state = $("#aiKeyState");
   const input = $("#aiKeyInput");
   $("#aiKeyErr").classList.remove("show");
   // Nothing typed and abandoned earlier is left lying in the field.
   input.value = "";
+  const info = aiState?.providers?.[aiView] || { stored: false, secret: false, tail: "", model: "" };
+  const hasKey = !!(info.stored || info.secret);
+  const otherHasKey = !!(aiState && (aiState.stored || aiState.secret) && aiState.provider !== aiView);
+  $("#aiKeyClear").hidden = !info.stored;
+  input.placeholder = hasKey
+    ? t("Ends {tail} — type a new key to replace it", { tail: info.tail })
+    : aiView === "gemini"
+      ? t("Paste a Gemini API key")
+      : t("Paste an Anthropic API key");
+  setModels([], info.model);
+  state.textContent = info.stored
+    ? t("Set here, ending {tail}.", { tail: info.tail })
+    : info.secret
+      ? t("Using the deployed key, ending {tail}. Anything saved here replaces it.", { tail: info.tail })
+      : otherHasKey
+        ? aiView === "gemini"
+          ? t("No Gemini key set — paste one below to switch to Gemini.")
+          : t("No Anthropic key set — paste one below to switch to Anthropic.")
+        : t("No key set — Write reply, Fix spelling and Improve will say so when you press them.");
+  // Opening a menu to find one entry in it is not a menu. Only the provider
+  // knows what this key can reach, so ask quietly as the sheet opens.
+  if (hasKey) fillModels(aiView, info.model);
+}
+
+async function refreshAiKey(preferred) {
+  const state = $("#aiKeyState");
+  $("#aiKeyErr").classList.remove("show");
+  $("#aiKeyInput").value = "";
   $("#aiKeyClear").hidden = true;
   state.textContent = t("Checking…");
   const res = await api("/api/ai-key").catch(() => null);
   const d = res && res.ok ? await res.json().catch(() => null) : null;
   if (!d) { state.textContent = t("Could not read the current setting."); return; }
-  $("#aiKeyClear").hidden = !d.stored;
-  input.placeholder = d.stored || d.secret ? t("Ends {tail} — type a new key to replace it", { tail: d.tail }) : t("Paste an Anthropic API key");
-  setModels([], d.model);
-  state.textContent = d.stored
-    ? t("Set here, ending {tail}.", { tail: d.tail })
-    : d.secret
-      ? t("Using the deployed key, ending {tail}. Anything saved here replaces it.", { tail: d.tail })
-      : t("No key set — Write reply, Fix spelling and Improve will say so when you press them.");
-  // Opening a menu to find one entry in it is not a menu. Only Anthropic knows
-  // what this key can reach, so it is asked as the sheet opens rather than
-  // only behind Test — quietly, and without holding anything up.
-  if (d.stored || d.secret) fillModels(d.model);
+  aiState = d;
+  renderAiProvider(preferred || d.provider || "anthropic");
 }
 
 /**
  * Fills the model menu with what the key can actually reach.
  *
  * Silent when it fails: a sheet that opens with a red line across it because
- * Anthropic was slow is worse than a menu with one entry in it, and Test is
+ * the provider was slow is worse than a menu with one entry in it, and Test is
  * there to say what went wrong in as many words as it takes.
  */
-async function fillModels(current) {
-  const res = await api("/api/ai-check").catch(() => null);
-  if (!res || !res.ok) return;
+async function fillModels(provider, current) {
+  const res = await api(`/api/ai-check?provider=${encodeURIComponent(provider)}`).catch(() => null);
+  if (!res || !res.ok || aiView !== provider) return;
   const d = await res.json().catch(() => ({}));
+  if (aiView !== provider) return;
   setModels(d.models, d.configured || current);
   // The one thing worth interrupting for: the model in use has gone from the
   // key, so Draft and Fix are about to fail on a name that no longer exists.
@@ -8745,7 +8777,7 @@ async function fillModels(current) {
   }
 }
 
-/** The model menu: what Anthropic offered, with the one in use chosen. */
+/** The model menu: what the provider offered, with the one in use chosen. */
 function setModels(list, current) {
   const models = [...new Set([current, ...(list || [])].filter(Boolean))];
   $("#aiModel").innerHTML = models
@@ -8753,25 +8785,52 @@ function setModels(list, current) {
     .join("");
 }
 
+$("#aiProviderPick").addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-ai-provider]");
+  if (!b) return;
+  const next = b.dataset.aiProvider;
+  if (next === aiView) return;
+  const info = aiState?.providers?.[next];
+  renderAiProvider(next);
+  if (info && (info.stored || info.secret) && aiState?.provider !== next) {
+    const res = await api("/api/ai-provider", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ provider: next }),
+    }).catch(() => null);
+    if (res && res.ok) {
+      aiState.provider = next;
+      aiState.stored = info.stored;
+      aiState.secret = info.secret;
+      aiState.tail = info.tail;
+      aiState.model = info.model;
+      toast(next === "gemini" ? t("Using Gemini") : t("Using Anthropic"));
+    }
+  }
+});
+
 /**
- * What this key can actually reach, asked of Anthropic rather than assumed.
- *
- * A model id that has been retired shows up as a 404 at the moment you press
- * Fix, with a draft on screen, and reads like the feature is broken rather
- * than like a name that moved. One button says whether the key works, whether
- * the chosen model is still there, and what else it could be.
+ * What this key can actually reach, asked of the provider rather than assumed.
  */
 async function testAi(btn) {
+  const provider = aiView;
   const state = $("#aiKeyState");
   btn.disabled = true;
   const was = btn.textContent;
-  btn.textContent = t("Asking Anthropic…");
-  const res = await api("/api/ai-check").catch(() => null);
+  btn.textContent = provider === "gemini" ? t("Asking Gemini…") : t("Asking Anthropic…");
+  const res = await api(`/api/ai-check?provider=${encodeURIComponent(provider)}`).catch(() => null);
   btn.disabled = false;
   btn.textContent = was;
+  if (aiView !== provider) return;
   const d = res ? await res.json().catch(() => ({})) : {};
   if (!res || !res.ok) {
-    state.textContent = d.error ? t("Anthropic says: {reason}", { reason: tw(d.error) }) : t("Could not reach Anthropic");
+    state.textContent = d.error
+      ? provider === "gemini"
+        ? t("Gemini says: {reason}", { reason: tw(d.error) })
+        : t("Anthropic says: {reason}", { reason: tw(d.error) })
+      : provider === "gemini"
+        ? t("Could not reach Gemini")
+        : t("Could not reach Anthropic");
     return;
   }
   setModels(d.models, d.configured);
@@ -8783,34 +8842,45 @@ async function testAi(btn) {
 }
 $("#aiKeyTest").addEventListener("click", (e) => testAi(e.currentTarget));
 $("#aiModel").addEventListener("change", async (e) => {
+  const provider = aiView;
   const model = e.target.value;
   const res = await api("/api/ai-model", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ model }),
+    body: JSON.stringify({ provider, model }),
   }).catch(() => null);
   const d = res ? await res.json().catch(() => ({})) : {};
   if (!res || !res.ok) {
     toast(tw(d.error) || t("Could not change the model"));
     // Back to whatever is actually stored, rather than leaving the menu
     // showing a choice that was refused.
-    refreshAiKey();
+    refreshAiKey(provider);
     return;
+  }
+  if (aiState?.providers?.[provider]) {
+    aiState.providers[provider].model = d.model;
+    aiState.provider = provider;
+    aiState.model = d.model;
   }
   toast(t("Writing with {model}", { model: d.model }));
 });
 
 async function saveAiKey(key) {
+  const provider = aiView;
   const err = $("#aiKeyErr");
   const btn = $("#aiKeySave");
   err.classList.remove("show");
   btn.disabled = true;
   const was = btn.textContent;
-  btn.textContent = key ? t("Checking with Anthropic…") : t("Removing…");
+  btn.textContent = key
+    ? provider === "gemini"
+      ? t("Checking with Gemini…")
+      : t("Checking with Anthropic…")
+    : t("Removing…");
   const res = await api("/api/ai-key", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ key }),
+    body: JSON.stringify({ provider, key }),
   }).catch(() => null);
   btn.disabled = false;
   btn.textContent = was;
@@ -8820,7 +8890,7 @@ async function saveAiKey(key) {
     err.classList.add("show");
     return;
   }
-  await refreshAiKey();
+  await refreshAiKey(provider);
   toast(key ? t("AI key saved") : d.secret ? t("Removed — back to the deployed key") : t("AI key removed"));
 }
 $("#aiKeySave").addEventListener("click", () => {

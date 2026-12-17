@@ -18,7 +18,7 @@
 
 import { connect } from "cloudflare:sockets";
 import { MailAuthError, NoRouteError } from "./errors.js";
-import { bytesToLatin1 as latin1 } from "./rfc822.js";
+import { bytesToLatin1 as latin1, createTransferDecoder } from "./rfc822.js";
 import { ui } from "./util.js";
 
 const CRLF = "\r\n";
@@ -28,6 +28,12 @@ const GREETING_MS = 15_000;
 // cron then ran into this one.
 const READ_MS = 30_000;
 const MAX_LITERAL = 8 * 1024 * 1024; // a single body larger than this is refused
+// Streamed downloads (attachments, .eml) never hold the full encoded literal
+// in memory: bytes flow out of the socket in ~64 KB chunks as they arrive.
+const MAX_STREAM_LITERAL = 100 * 1024 * 1024;
+// Buffered part downloads (attachments.zip, winmail.dat) decode on the fly into
+// a single pre-sized Uint8Array (~36 MB decoded ceiling, safe under Worker RAM).
+const MAX_BUFFERED_PART = 48 * 1024 * 1024;
 // What this app writes is another matter: an APPEND carries a message it has
 // just sent, and the composer lets that be 20 MB of attachments, which base64
 // makes about 27 MB. Held to the reading cap, every send over 8 MB went out but
@@ -124,6 +130,155 @@ class Imap {
     while (this.end - this.start < n) await this._fill();
     this.scanned = 0;
     return this._take(n);
+  }
+
+  /** Up to maxBytes raw bytes from the socket buffer, without growing it. */
+  async _readChunk(maxBytes) {
+    while (this.start === this.end) await this._fill();
+    const take = Math.min(maxBytes, this.end - this.start);
+    const out = this.store.slice(this.start, this.start + take);
+    this.start += take;
+    if (this.start === this.end) this.start = this.end = 0;
+    this.scanned = 0;
+    return out;
+  }
+
+  async _drainTagged(tag, cmd) {
+    for (;;) {
+      const res = await this.readResponse();
+      if (res.line.startsWith(tag + " ")) {
+        const tail = res.line.slice(tag.length + 1);
+        if (!/^OK\b/i.test(tail)) {
+          throw new Error(`IMAP ${cmd.slice(0, 60)}: ${tail.slice(0, 160)}`);
+        }
+        return;
+      }
+    }
+  }
+
+  async _finishLiteralResponse(tag, cmd) {
+    let line = await this.readLine();
+    while (/\{(\d+)\}$/.test(line)) {
+      await this.readBytes(Number(/\{(\d+)\}$/.exec(line)[1]));
+      line = await this.readLine();
+    }
+    await this._drainTagged(tag, cmd);
+  }
+
+  /**
+   * Sends a FETCH command and streams its literal straight off the socket.
+   *
+   * Resolves once the server's `{n}` header arrives — before the payload is
+   * read — so auth errors, missing parts and refusals still fail before HTTP
+   * response headers go out. Once all `n` bytes are pulled, the trailing line
+   * and tagged OK are drained so the connection stays usable for further
+   * commands (such as the next entry in attachments.zip).
+   */
+  async fetchLiteralStream(cmd, { maxBytes = MAX_STREAM_LITERAL, onFinish } = {}) {
+    const tag = "d" + String(++this.seq).padStart(4, "0");
+    await this.write(tag + " " + cmd + CRLF);
+
+    for (;;) {
+      const line = await this.readLine();
+      if (line.startsWith(tag + " ")) {
+        const tail = line.slice(tag.length + 1);
+        if (!/^OK\b/i.test(tail)) {
+          throw new Error(`IMAP ${cmd.slice(0, 60)}: ${tail.slice(0, 160)}`);
+        }
+        return null;
+      }
+
+      const lit = /\{(\d+)\}$/.exec(line);
+      if (!lit) {
+        if (/FETCH/i.test(line) && /BODY\[[^\]]*\]\s+""/i.test(line)) {
+          await this._drainTagged(tag, cmd);
+          if (onFinish) {
+            try {
+              await onFinish(false);
+            } catch {
+              /* ignore cleanup error */
+            }
+          }
+          return {
+            size: 0,
+            stream: new ReadableStream({
+              start(controller) {
+                controller.close();
+              },
+            }),
+          };
+        }
+        continue;
+      }
+
+      const n = Number(lit[1]);
+      if (!/FETCH/i.test(line)) {
+        let curLit = lit;
+        while (curLit) {
+          await this.readBytes(Number(curLit[1]));
+          const next = await this.readLine();
+          curLit = /\{(\d+)\}$/.exec(next);
+        }
+        continue;
+      }
+
+      if (n > maxBytes) {
+        try {
+          this.socket.close();
+        } catch {
+          /* already closed */
+        }
+        throw new Error(ui(`IMAP literal too large (${n} bytes)`));
+      }
+
+      let remaining = n;
+      let finished = false;
+      const im = this;
+
+      const finish = async (aborted) => {
+        if (finished) return;
+        finished = true;
+        if (aborted) {
+          try {
+            im.socket.close();
+          } catch {
+            /* already closed */
+          }
+        }
+        if (onFinish) {
+          try {
+            await onFinish(aborted);
+          } catch {
+            /* ignore cleanup error */
+          }
+        }
+      };
+
+      const stream = new ReadableStream({
+        async pull(controller) {
+          try {
+            if (remaining > 0) {
+              const chunk = await im._readChunk(remaining);
+              remaining -= chunk.length;
+              controller.enqueue(chunk);
+            }
+            if (remaining === 0) {
+              await im._finishLiteralResponse(tag, cmd);
+              controller.close();
+              await finish(false);
+            }
+          } catch (e) {
+            await finish(true);
+            controller.error(e);
+          }
+        },
+        async cancel() {
+          await finish(true);
+        },
+      });
+
+      return { size: n, stream };
+    }
   }
 
   /**
@@ -483,6 +638,52 @@ export async function imapFetchPart(im, uid, part) {
     return literals[0];
   }
   return null;
+}
+
+/** One MIME part as a raw byte stream, bypassing the 8 MB buffered literal cap. */
+export const imapFetchPartStream = (im, uid, part, opts) =>
+  im.fetchLiteralStream(`UID FETCH ${uid} (BODY.PEEK[${part}])`, opts);
+
+/** One whole raw RFC 822 message as a byte stream, for .eml downloads. */
+export const imapFetchRawStream = (im, uid, opts) =>
+  im.fetchLiteralStream(`UID FETCH ${uid} (BODY.PEEK[])`, opts);
+
+/**
+ * One MIME part, streamed off the socket and decoded directly into a single
+ * Uint8Array. Peak memory is ~1x the decoded file rather than holding the
+ * socket buffer, latin1 string, base64-stripped copy and binary string at once.
+ */
+export async function imapFetchPartBytes(im, uid, part, encoding, { maxBytes = MAX_BUFFERED_PART } = {}) {
+  const fetched = await imapFetchPartStream(im, uid, part, { maxBytes });
+  if (!fetched) return null;
+  const enc = String(encoding || "").toLowerCase();
+  const est = enc === "base64" ? Math.ceil((fetched.size * 3) / 4) : fetched.size;
+  const decoder = createTransferDecoder(encoding);
+  let out = new Uint8Array(est);
+  let pos = 0;
+  const append = (bytes) => {
+    if (!bytes.length) return;
+    if (pos + bytes.length > out.length) {
+      const next = new Uint8Array(Math.max(out.length * 2, pos + bytes.length));
+      next.set(out.subarray(0, pos), 0);
+      out = next;
+    }
+    out.set(bytes, pos);
+    pos += bytes.length;
+  };
+  const reader = fetched.stream.getReader();
+  try {
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      append(decoder ? decoder.push(value) : value);
+    }
+    if (decoder) append(decoder.flush());
+  } catch (e) {
+    await reader.cancel().catch(() => {});
+    throw e;
+  }
+  return out.subarray(0, pos);
 }
 
 /**

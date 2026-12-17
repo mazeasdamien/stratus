@@ -139,16 +139,14 @@ export async function renameCursor(env, account, from, to, app = to) {
 }
 
 /**
- * Finds a message by Message-ID and does something to it over IMAP.
+ * Opens IMAP and locates a message by Message-ID, trying `hintFolder` first.
  *
- * Returns false when the account has no stored credential. `hintFolder` is
- * tried first — usually one round trip rather than ten — but every mailbox is
- * still searched, because the message may have been moved from another client
- * since we last looked.
+ * Returns `{ im, boxes, mb, uid }` with the connection still open — the caller
+ * owns `im.logout()`. Returns null when the account has no stored credential.
  */
-export async function icloudAct(env, account, mid, hintFolder, fn, { onlyHint = false } = {}) {
+export async function icloudLocate(env, account, mid, hintFolder, { onlyHint = false } = {}) {
   const pass = await icloudPassword(env, account);
-  if (!pass) return false;
+  if (!pass) return null;
   if (!mid) throw new Error(ui("no Message-ID for this message"));
 
   const im = await imapOpen({ user: account.email, pass });
@@ -163,14 +161,31 @@ export async function icloudAct(env, account, mid, hintFolder, fn, { onlyHint = 
     for (const mb of first.concat(rest)) {
       await imapSelect(im, mb.name);
       const uids = await imapSearch(im, `HEADER "Message-ID" "${needle}"`);
-      if (uids.length) {
-        await fn(im, boxes, mb, uids[uids.length - 1]);
-        return true;
-      }
+      if (uids.length) return { im, boxes, mb, uid: uids[uids.length - 1] };
     }
     throw new Error(ui("message not found in any mailbox"));
-  } finally {
+  } catch (e) {
     await im.logout();
+    throw e;
+  }
+}
+
+/**
+ * Finds a message by Message-ID and does something to it over IMAP.
+ *
+ * Returns false when the account has no stored credential. `hintFolder` is
+ * tried first — usually one round trip rather than ten — but every mailbox is
+ * still searched, because the message may have been moved from another client
+ * since we last looked.
+ */
+export async function icloudAct(env, account, mid, hintFolder, fn, opts) {
+  const loc = await icloudLocate(env, account, mid, hintFolder, opts);
+  if (!loc) return false;
+  try {
+    await fn(loc.im, loc.boxes, loc.mb, loc.uid);
+    return true;
+  } finally {
+    await loc.im.logout();
   }
 }
 

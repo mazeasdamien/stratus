@@ -1203,7 +1203,7 @@ console.log("\n── transport IMAP, faux socket ──────────
     .replace(/from "\.\/(rfc822|mime|util)\.js";/g, (_m, f) => `from ${JSON.stringify(new URL(`./src/${f}.js`, import.meta.url).href)};`);
   const dir = mkdtempSync(join(tmpdir(), "imap-"));
   writeFileSync(join(dir, "imap.mjs"), src + "\nexport { Imap, NoRouteError, MailAuthError };\n");
-  const { Imap, NoRouteError, MailAuthError, imapOpen, setConnect } = await import("file://" + join(dir, "imap.mjs").replace(/\\/g, "/"));
+  const { Imap, NoRouteError, MailAuthError, imapOpen, imapFetchPartStream, imapFetchPartBytes, imapFetchRawStream, setConnect } = await import("file://" + join(dir, "imap.mjs").replace(/\\/g, "/"));
 
   const fake = (chunks) => {
     const enc = new TextEncoder();
@@ -1268,6 +1268,126 @@ console.log("\n── transport IMAP, faux socket ──────────
   let lu = "";
   try { await new Imap(fake([])).readBytes(9 * 1024 * 1024); } catch (e) { lu = e.message; }
   ok(/too large/.test(lu), "la lecture reste plafonnée à 8 Mo");
+
+  // ── décodeurs en flux (base64, quoted-printable) et pièces jointes > 8 Mo ──
+  const { partBytes, decodeByteStream } = await import("./src/rfc822.js");
+  const drain = async (stream) => {
+    const parts = [];
+    const reader = stream.getReader();
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      parts.push(Buffer.from(value));
+    }
+    return new Uint8Array(Buffer.concat(parts));
+  };
+  const chunkStream = (str, step) => {
+    const bytes = new TextEncoder().encode(str);
+    let at = 0;
+    return new ReadableStream({
+      pull(c) {
+        if (at >= bytes.length) { c.close(); return; }
+        c.enqueue(bytes.subarray(at, at + step));
+        at += step;
+      },
+    });
+  };
+
+  // Base64 : découpage arbitraire, retours à la ligne, padding au milieu, fin sans padding.
+  const b64Cases = [
+    "SGVsbG8g\r\nd29ybGQh\r\n",
+    "TQ==TWE=TWFu",
+    "YW55IGNhcm5hbCBwbGVhc3VyZQ",
+    "__--AA==",
+  ];
+  for (const sample of b64Cases) {
+    const expected = Buffer.from(partBytes(sample, "base64"));
+    for (const step of [1, 2, 3, 7]) {
+      const got = Buffer.from(await drain(decodeByteStream(chunkStream(sample, step), "base64")));
+      eq(got.toString("hex"), expected.toString("hex"), `base64 en flux (${step} o) : ${sample.slice(0, 12)}`);
+    }
+  }
+
+  // Quoted-printable : sauts souples =\r\n et =\n, hex =C3=A9, = isolé, coupés à chaque octet.
+  const qpSample = "caf=C3=A9=\r\n et th=C3=A9=\n =3D 100% =ZZ =\rX fin=";
+  const qpExpected = Buffer.from(partBytes(qpSample, "quoted-printable"));
+  for (const step of [1, 2, 3, 5]) {
+    const got = Buffer.from(await drain(decodeByteStream(chunkStream(qpSample, step), "quoted-printable")));
+    eq(got.toString("hex"), qpExpected.toString("hex"), `quoted-printable en flux (${step} o)`);
+  }
+
+  // 7bit / 8bit / binary : passe sans copie ni transformation.
+  const rawSt = chunkStream("brut", 2);
+  ok(decodeByteStream(rawSt, "8bit") === rawSt, "8bit renvoie le flux brut tel quel");
+
+  // Une pièce jointe de ~10 Mo (13.6 Mo en base64) se télécharge en flux sans
+  // heurter MAX_LITERAL (8 Mo) ni faire gonfler le tampon interne du socket.
+  const bigRaw = new Uint8Array(9_900_000);
+  for (let i = 0; i < bigRaw.length; i += 4093) bigRaw[i] = (i * 31) & 0xff;
+  const bigB64 = Buffer.from(bigRaw).toString("base64"); // 13 200 000 octets (> 8 Mo)
+  const bigChunks = [];
+  bigChunks.push(Buffer.from(`* 5 EXISTS\r\n* 1 FETCH (UID 42 BODY[2] {${bigB64.length}}\r\n`));
+  for (let k = 0; k < bigB64.length; k += 32768) bigChunks.push(Buffer.from(bigB64.slice(k, k + 32768)));
+  bigChunks.push(Buffer.from(")\r\nd0001 OK UID FETCH completed\r\n"));
+  const fakeBytes = (arr) => {
+    let idx = 0;
+    let closed = 0;
+    return {
+      get closed() { return closed; },
+      readable: { getReader: () => ({ read: async () => (idx < arr.length ? { value: arr[idx++], done: false } : { done: true }) }) },
+      writable: { getWriter: () => ({ write: async () => {} }) },
+      close() { closed++; },
+    };
+  };
+  let doneCalls = 0;
+  const bigSock = fakeBytes(bigChunks);
+  const bigIm = new Imap(bigSock);
+  const fetchedBig = await imapFetchPartStream(bigIm, 42, "2", { onFinish: (aborted) => { if (!aborted) doneCalls++; } });
+  eq(fetchedBig.size, bigB64.length, "la taille du littéral est connue avant la lecture");
+  const streamedBytes = await drain(decodeByteStream(fetchedBig.stream, "base64"));
+  eq(streamedBytes.length, bigRaw.length, "une pièce jointe de 9,9 Mo (13,2 Mo base64) sort entière en flux");
+  eq(streamedBytes[0], bigRaw[0], "premier octet intact");
+  eq(streamedBytes[bigRaw.length - 1], bigRaw[bigRaw.length - 1], "dernier octet intact");
+  ok(bigIm.store.length <= 128 * 1024, `le tampon socket reste petit (${bigIm.store.length} o)`);
+  eq(doneCalls, 1, "onFinish appelé une fois après la fin du flux");
+
+  // Enchaînement sur une seule connexion (cas attachments.zip : petit -> gros > 8 Mo -> petit).
+  const small1 = Buffer.from("petit 1").toString("base64");
+  const small2 = Buffer.from("petit 2").toString("base64");
+  const seqChunks = [
+    Buffer.from(`* 1 FETCH (UID 9 BODY[1] {${small1.length}}\r\n${small1})\r\nd0001 OK\r\n`),
+    Buffer.from(`* 1 FETCH (UID 9 BODY[2] {${bigB64.length}}\r\n`),
+  ];
+  for (let k = 0; k < bigB64.length; k += 65536) seqChunks.push(Buffer.from(bigB64.slice(k, k + 65536)));
+  seqChunks.push(Buffer.from(`)\r\nd0002 OK\r\n* 1 FETCH (UID 9 BODY[3] {${small2.length}}\r\n${small2})\r\nd0003 OK\r\n`));
+  const seqIm = new Imap(fakeBytes(seqChunks));
+  eq(Buffer.from(await imapFetchPartBytes(seqIm, 9, "1", "base64")).toString(), "petit 1", "zip : 1re pièce lue");
+  const midBytes = await imapFetchPartBytes(seqIm, 9, "2", "base64");
+  eq(midBytes.length, bigRaw.length, "zip : pièce de 9,9 Mo lue sur la même connexion");
+  eq(Buffer.from(await imapFetchPartBytes(seqIm, 9, "3", "base64")).toString(), "petit 2", "zip : 3e pièce reste alignée après la grosse");
+
+  // Pièce absente (NIL), pièce vide (""), et .eml en flux.
+  const miscIm = new Imap(fake([
+    "* 1 FETCH (UID 9 BODY[4] NIL)\r\nd0001 OK\r\n",
+    '* 1 FETCH (UID 9 BODY[5] "")\r\nd0002 OK\r\n',
+    "* 1 FETCH (UID 9 BODY[] {11}\r\nFrom: a@b\r\n)\r\nd0003 OK\r\n",
+  ]));
+  eq(await imapFetchPartStream(miscIm, 9, "4"), null, "NIL renvoie null");
+  const emptyPart = await imapFetchPartStream(miscIm, 9, "5");
+  eq((await drain(emptyPart.stream)).length, 0, "chaîne vide renvoie un flux de 0 octet");
+  const emlPart = await imapFetchRawStream(miscIm, 9);
+  eq(Buffer.from(await drain(emlPart.stream)).toString(), "From: a@b\r\n", ".eml sort entier en flux");
+
+  // Annulation en cours de téléchargement : ferme le socket immédiatement.
+  let cancelAborted = null;
+  const cancelSock = fakeBytes([Buffer.from("* 1 FETCH (UID 9 BODY[2] {100000}\r\nabcd"), Buffer.from("efgh")]);
+  const cancelIm = new Imap(cancelSock);
+  const cancelFetched = await imapFetchPartStream(cancelIm, 9, "2", { onFinish: (aborted) => { cancelAborted = aborted; } });
+  const rdr = cancelFetched.stream.getReader();
+  await rdr.read();
+  await rdr.cancel();
+  eq(cancelAborted, true, "l'annulation signale aborted=true à onFinish");
+  ok(cancelSock.closed >= 1, "l'annulation ferme le socket sans attendre la suite");
 }
 
 console.log("\n── audit 2026-10-17 : images encodées, URL de l'app ──");

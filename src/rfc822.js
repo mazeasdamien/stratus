@@ -53,6 +53,190 @@ export function partBytes(encoded, encoding) {
     : latin1ToBytes(encoded);
 }
 
+// 128-byte lookup table for streaming base64: 0..63 = value, -2 = '=', -1 = ignore.
+const B64_LUT = (() => {
+  const t = new Int8Array(128).fill(-1);
+  for (let i = 0; i < 26; i++) {
+    t[65 + i] = i;      // A-Z
+    t[97 + i] = 26 + i; // a-z
+  }
+  for (let i = 0; i < 10; i++) t[48 + i] = 52 + i; // 0-9
+  t[43] = 62; // '+'
+  t[47] = 63; // '/'
+  t[61] = -2; // '=' padding / chunk boundary
+  return t;
+})();
+
+const hexVal = (b) =>
+  b >= 48 && b <= 57 ? b - 48 : b >= 65 && b <= 70 ? b - 55 : b >= 97 && b <= 102 ? b - 87 : -1;
+
+/**
+ * Stateful byte-level decoder for a MIME Content-Transfer-Encoding.
+ *
+ * Returns `{ push(Uint8Array) → Uint8Array, flush() → Uint8Array }`, or null
+ * for encodings that pass bytes through untouched (7bit, 8bit, binary).
+ * Works directly on Uint8Array chunks without building intermediate strings so
+ * a 10+ MB attachment decodes inside a Worker's memory and CPU budget.
+ */
+export function createTransferDecoder(encoding) {
+  const enc = String(encoding || "").toLowerCase();
+
+  if (enc === "base64") {
+    let acc = 0;
+    let count = 0;
+    return {
+      push(chunk) {
+        const out = new Uint8Array(((count + chunk.length) >> 2) * 3 + 3);
+        let pos = 0;
+        for (let i = 0; i < chunk.length; i++) {
+          const b = chunk[i];
+          const v = b < 128 ? B64_LUT[b] : -1;
+          if (v >= 0) {
+            acc = (acc << 6) | v;
+            count++;
+            if (count === 4) {
+              out[pos++] = (acc >> 16) & 0xff;
+              out[pos++] = (acc >> 8) & 0xff;
+              out[pos++] = acc & 0xff;
+              acc = 0;
+              count = 0;
+            }
+          } else if (v === -2) {
+            // Lenient, matching b64decode: '=' closes the current quantum even
+            // when two base64 chunks were concatenated with padding in between.
+            if (count === 2) out[pos++] = (acc >> 4) & 0xff;
+            else if (count === 3) {
+              out[pos++] = (acc >> 10) & 0xff;
+              out[pos++] = (acc >> 2) & 0xff;
+            }
+            acc = 0;
+            count = 0;
+          }
+        }
+        return out.subarray(0, pos);
+      },
+      flush() {
+        let out;
+        if (count === 2) out = new Uint8Array([(acc >> 4) & 0xff]);
+        else if (count === 3) out = new Uint8Array([(acc >> 10) & 0xff, (acc >> 2) & 0xff]);
+        else out = new Uint8Array(0);
+        acc = 0;
+        count = 0;
+        return out;
+      },
+    };
+  }
+
+  if (enc === "quoted-printable") {
+    let carry = new Uint8Array(0);
+    return {
+      push(chunk) {
+        let buf;
+        if (carry.length) {
+          buf = new Uint8Array(carry.length + chunk.length);
+          buf.set(carry, 0);
+          buf.set(chunk, carry.length);
+          carry = new Uint8Array(0);
+        } else {
+          buf = chunk;
+        }
+        const out = new Uint8Array(buf.length);
+        let pos = 0;
+        const len = buf.length;
+        for (let i = 0; i < len; i++) {
+          if (buf[i] === 0x3d) {
+            // '=' starts either a soft line break (=\n or =\r\n) or =HH hex.
+            if (i + 1 >= len) {
+              carry = buf.slice(i);
+              break;
+            }
+            const b1 = buf[i + 1];
+            if (b1 === 0x0a) {
+              i += 1;
+              continue;
+            }
+            if (b1 === 0x0d) {
+              if (i + 2 >= len) {
+                carry = buf.slice(i);
+                break;
+              }
+              if (buf[i + 2] === 0x0a) {
+                i += 2;
+                continue;
+              }
+              out[pos++] = 0x3d;
+              continue;
+            }
+            const h1 = hexVal(b1);
+            if (h1 >= 0) {
+              if (i + 2 >= len) {
+                carry = buf.slice(i);
+                break;
+              }
+              const h2 = hexVal(buf[i + 2]);
+              if (h2 >= 0) {
+                out[pos++] = (h1 << 4) | h2;
+                i += 2;
+                continue;
+              }
+            }
+            out[pos++] = 0x3d;
+          } else {
+            out[pos++] = buf[i];
+          }
+        }
+        return out.subarray(0, pos);
+      },
+      flush() {
+        const out = carry;
+        carry = new Uint8Array(0);
+        return out;
+      },
+    };
+  }
+
+  return null;
+}
+
+/**
+ * Wraps a raw byte ReadableStream in a pull-driven transfer decoder.
+ * Returns the original stream unchanged when no decoding is needed.
+ */
+export function decodeByteStream(rawStream, encoding) {
+  const decoder = createTransferDecoder(encoding);
+  if (!decoder) return rawStream;
+  const reader = rawStream.getReader();
+  let flushed = false;
+  return new ReadableStream({
+    async pull(controller) {
+      try {
+        for (;;) {
+          const { value, done } = await reader.read();
+          if (done) {
+            if (!flushed) {
+              flushed = true;
+              const tail = decoder.flush();
+              if (tail.length) controller.enqueue(tail);
+            }
+            controller.close();
+            return;
+          }
+          const out = decoder.push(value);
+          if (out.length) {
+            controller.enqueue(out);
+            return;
+          }
+        }
+      } catch (e) {
+        controller.error(e);
+      }
+    },
+    async cancel(reason) {
+      await reader.cancel(reason);
+    },
+  });
+}
+
 /** True for the attachment Outlook wraps its rich-text mail in. */
 export const isTnefPart = (a) =>
   /^application\/(?:ms-tnef|vnd\.ms-tnef)\b/i.test(a?.type || "") || /^winmail\.dat$/i.test(a?.filename || "");

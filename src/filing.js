@@ -3,7 +3,7 @@
  */
 
 import { bodyFromParts } from "./body.js";
-import { DEFAULT_MODEL as CLAUDE_DEFAULT } from "./claude.js";
+import { defaultModel, isValidProvider, normalizeProvider } from "./ai.js";
 import { open } from "./crypto.js";
 import { imapAppend, imapList, imapMove, imapOpen, imapPurge, imapSearch, imapSelect } from "./imap.js";
 import { formatFrom, htmlToText, parseAddressList } from "./mime.js";
@@ -200,31 +200,77 @@ export async function senderFor(env, acct, wanted, orig) {
   return { address, header: formatFrom(acct.label, address) };
 }
 
+const KEY_SETTING = { anthropic: "claude_key", gemini: "gemini_key" };
+const MODEL_SETTING = { anthropic: "claude_model", gemini: "gemini_model" };
+const envKeyFor = (env, provider) =>
+  normalizeProvider(provider) === "gemini" ? env.GEMINI_API_KEY || "" : env.ANTHROPIC_API_KEY || "";
+
 /**
- * The key the writing assistant runs on: the one typed into the app first,
- * the deploy-time secret second.
+ * Which AI provider is active ("anthropic" or "gemini").
  *
- * ANTHROPIC_API_KEY as a Worker secret means rotating it — or moving to
- * another workspace, or revoking one that leaked — needs a terminal, a
- * wrangler login and a machine with the repo on it. That is a lot of ceremony
- * for the one credential here that is expected to change. Typed into Settings
- * it is sealed with ENC_KEY exactly like the iCloud password, and the secret
- * stays behind it so an install that already had one keeps working untouched.
+ * Uses the explicit setting first; if none is stored yet, falls back to Gemini
+ * only when a Gemini key exists and no Anthropic key does, so existing
+ * Anthropic setups stay untouched.
  */
-export async function aiKey(env) {
-  const row = await env.DB.prepare("SELECT value FROM settings WHERE key='claude_key'").first();
-  const box = row?.value ? await open(env.ENC_KEY, row.value) : null;
-  return box?.key || env.ANTHROPIC_API_KEY || "";
+export async function aiProvider(env) {
+  const row = await env.DB.prepare("SELECT value FROM settings WHERE key='ai_provider'").first();
+  if (isValidProvider(row?.value)) return row.value;
+  if (!env.ANTHROPIC_API_KEY) {
+    const claude = await env.DB.prepare("SELECT 1 FROM settings WHERE key='claude_key'").first();
+    if (!claude) {
+      if (env.GEMINI_API_KEY) return "gemini";
+      const gem = await env.DB.prepare("SELECT 1 FROM settings WHERE key='gemini_key'").first();
+      if (gem) return "gemini";
+    }
+  }
+  return "anthropic";
 }
 
 /**
- * The model the assistant runs on: the one chosen in the app first, the
- * deployed CLAUDE_MODEL second.
- *
- * Not sealed, unlike the key — a model name is not a secret, and reading it
- * back is exactly what the picker in Settings needs to do.
+ * The stored + env key state for one provider, without ever returning the raw
+ * key to a route that should not expose it.
  */
+export async function aiKeyInfo(env, provider) {
+  const p = normalizeProvider(provider);
+  const row = await env.DB.prepare("SELECT value FROM settings WHERE key=?").bind(KEY_SETTING[p]).first();
+  const box = row?.value ? await open(env.ENC_KEY, row.value) : null;
+  const stored = box?.key || "";
+  const secret = envKeyFor(env, p);
+  const chosen = await env.DB.prepare("SELECT value FROM settings WHERE key=?").bind(MODEL_SETTING[p]).first();
+  return {
+    key: stored || secret || "",
+    stored: !!stored,
+    secret: !!secret,
+    tail: (stored || secret || "").slice(-4),
+    model: chosen?.value || defaultModel(p, env),
+    modelStored: !!chosen?.value,
+  };
+}
+
+/** The key for one provider: sealed in D1 first, Worker secret second. */
+export async function aiKeyFor(env, provider) {
+  return (await aiKeyInfo(env, provider)).key;
+}
+
+/** The model for one provider: chosen in Settings first, env/default second. */
+export async function aiModelFor(env, provider) {
+  const p = normalizeProvider(provider);
+  const row = await env.DB.prepare("SELECT value FROM settings WHERE key=?").bind(MODEL_SETTING[p]).first();
+  return row?.value || defaultModel(p, env);
+}
+
+/** Active `{ provider, key, model }` for the writing assistant and summaries. */
+export async function aiConfig(env) {
+  const provider = await aiProvider(env);
+  const info = await aiKeyInfo(env, provider);
+  return { provider, key: info.key, model: info.model };
+}
+
+/** Backwards-compatible helpers for the active provider's key and model. */
+export async function aiKey(env) {
+  return (await aiConfig(env)).key;
+}
+
 export async function aiModel(env) {
-  const row = await env.DB.prepare("SELECT value FROM settings WHERE key='claude_model'").first();
-  return row?.value || env.CLAUDE_MODEL || CLAUDE_DEFAULT;
+  return (await aiConfig(env)).model;
 }
