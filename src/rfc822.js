@@ -438,11 +438,21 @@ export function parseSexp(input) {
       i++;
       let out = "";
       while (i < s.length && s[i] !== '"') {
-        if (s[i] === "\\") i++; // escaped quote or backslash
+        if (s[i] === "\\" && i + 1 < s.length) i++; // escaped quote or backslash
         out += s[i++];
       }
       i++;
       return out;
+    }
+    if (s[i] === "{") {
+      const m = /^\{(\d+)\}\r?\n/.exec(s.slice(i));
+      if (m) {
+        const len = Number(m[1]);
+        i += m[0].length;
+        const out = s.slice(i, i + len);
+        i += len;
+        return out;
+      }
     }
     const start = i;
     while (i < s.length && !/[\s()]/.test(s[i])) i++;

@@ -301,7 +301,7 @@ class Imap {
       line = await this.readLine();
       lines.push(line);
     }
-    return { line: lines.join(" "), literals };
+    return { line: lines.join(" "), literals, lines };
   }
 
   async write(s) {
@@ -576,6 +576,32 @@ export async function imapFetchChanged(im, set, modseq) {
 }
 
 /**
+ * Splices a response's literals back into its line as IMAP quoted strings.
+ *
+ * `readResponse()` separates `{n}` payloads into `literals` so callers reading
+ * a body do not pay to scan megabytes of message bytes. `BODYSTRUCTURE` is the
+ * one response whose literals sit inside an S-expression — typically an
+ * attachment filename with non-ASCII bytes or quotes — and leaving `{52}` in
+ * place hands that length marker to `parseSexp` as the filename itself.
+ */
+function inlineLiterals({ line, literals, lines }) {
+  if (!literals?.length) return line;
+  if (Array.isArray(lines) && lines.length === literals.length + 1) {
+    let out = "";
+    for (let i = 0; i < literals.length; i++) {
+      const escaped = '"' + String(literals[i]).replace(/([\\"])/g, "\\$1") + '"';
+      out += lines[i].replace(/\{\d+\}$/, () => escaped);
+    }
+    return out + lines[literals.length];
+  }
+  let idx = 0;
+  return line.replace(/\{\d+\}(?=\s|$)/g, (m) => {
+    if (idx >= literals.length) return m;
+    return '"' + String(literals[idx++]).replace(/([\\"])/g, "\\$1") + '"';
+  });
+}
+
+/**
  * The message's shape, without its content.
  *
  * BODYSTRUCTURE describes every part — type, encoding, size, filename — in a
@@ -584,7 +610,8 @@ export async function imapFetchChanged(im, set, modseq) {
  * that, and leave the 26 MB attachment on the server until asked for.
  */
 export async function imapFetchStructure(im, uid) {
-  for (const { line } of await im.command(`UID FETCH ${uid} (BODYSTRUCTURE)`)) {
+  for (const res of await im.command(`UID FETCH ${uid} (BODYSTRUCTURE)`)) {
+    const line = inlineLiterals(res);
     const at = line.search(/BODYSTRUCTURE\s*\(/i);
     if (at === -1) continue;
     // Balance the parens by hand: the structure is nested and ends before the

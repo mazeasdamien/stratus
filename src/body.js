@@ -28,8 +28,11 @@
  * text inside as the message when it has none of its own. A body stored
  * before it has only the winmail.dat, so it is read again the next time it is
  * opened, the same way.
+ * Version 5 resolves IMAP `{n}` literals inside BODYSTRUCTURE (such as
+ * non-ASCII or quoted attachment filenames). Only large messages read
+ * BODYSTRUCTURE, so only `tooLarge` bodies stored at version 4 are re-fetched.
  */
-export const BODY_VERSION = 4;
+export const BODY_VERSION = 5;
 
 const esc = (s) =>
   String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));

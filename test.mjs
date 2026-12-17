@@ -483,6 +483,15 @@ console.log("-- BODYSTRUCTURE --------------------------");
   eq(flat.length, 1, "message non-multipart : une seule part");
   eq(flat[0].part, "1", "chemin 1 par defaut");
   eq(parseSexp('("a" NIL 3)'), ["a", null, "3"], "NIL devient null");
+
+  // Littéral IMAP brut {n}\r\n dans un S-exp BODYSTRUCTURE (nom accentué ou spécial).
+  const litName = Buffer.from("Réponse (révisée) $1.pdf", "utf8").toString("latin1");
+  const bsLit =
+    `(("TEXT" "PLAIN" ("CHARSET" "utf-8") NIL NIL "7BIT" 10 1)` +
+    `("APPLICATION" "PDF" ("NAME" {${litName.length}}\r\n${litName}) NIL NIL "BASE64" 33000 NIL ` +
+    `("ATTACHMENT" ("FILENAME" {${litName.length}}\r\n${litName})) NIL) "MIXED")`;
+  const partsLit = flattenStructure(parseSexp(bsLit));
+  eq(partsLit[1]?.filename, "Réponse (révisée) $1.pdf", "parseSexp lit un littéral {n} brut");
 }
 
 console.log("\n-- identite du message sortant -------------");
@@ -1203,7 +1212,7 @@ console.log("\n── transport IMAP, faux socket ──────────
     .replace(/from "\.\/(rfc822|mime|util)\.js";/g, (_m, f) => `from ${JSON.stringify(new URL(`./src/${f}.js`, import.meta.url).href)};`);
   const dir = mkdtempSync(join(tmpdir(), "imap-"));
   writeFileSync(join(dir, "imap.mjs"), src + "\nexport { Imap, NoRouteError, MailAuthError };\n");
-  const { Imap, NoRouteError, MailAuthError, imapOpen, imapFetchPartStream, imapFetchPartBytes, imapFetchRawStream, setConnect } = await import("file://" + join(dir, "imap.mjs").replace(/\\/g, "/"));
+  const { Imap, NoRouteError, MailAuthError, imapOpen, imapFetchStructure, imapFetchPartStream, imapFetchPartBytes, imapFetchRawStream, setConnect } = await import("file://" + join(dir, "imap.mjs").replace(/\\/g, "/"));
 
   const fake = (chunks) => {
     const enc = new TextEncoder();
@@ -1249,6 +1258,22 @@ console.log("\n── transport IMAP, faux socket ──────────
   ok(r.literals[0].endsWith("\r\nfin"), "ses CRLF internes ne coupent rien");
   ok(/UID 7/.test(r.line), "la ligne d'en-tête du FETCH est lue");
   eq(await im.readLine(), "d0001 OK fait", "la réponse suivante reste alignée");
+
+  // BODYSTRUCTURE avec littéraux {n} : noms de pièces jointes en UTF-8, avec
+  // parenthèses, guillemets, antislash, $& et un autre fichier contenant "{52}".
+  const attUtf8 = 'Réponse "finale" (décembre 2026) $&\\v2.pdf';
+  const attBytes = Buffer.byteLength(attUtf8, "utf8");
+  const bsWire =
+    `* 1 FETCH (UID 42 BODYSTRUCTURE (` +
+    `("TEXT" "HTML" ("CHARSET" "utf-8") NIL NIL "QUOTED-PRINTABLE" 512 12)` +
+    `("APPLICATION" "PDF" ("NAME" "note {52}.pdf") NIL NIL "BASE64" 1200 NIL ("ATTACHMENT" ("FILENAME" "note {52}.pdf")) NIL)` +
+    `("APPLICATION" "PDF" ("NAME" {${attBytes}}\r\n${attUtf8}) NIL NIL "BASE64" 33000 NIL ("ATTACHMENT" ("FILENAME" {${attBytes}}\r\n${attUtf8})) NIL)` +
+    ` "MIXED"))\r\n` +
+    `d0001 OK FETCH completed\r\n`;
+  const bsParts = flattenStructure(parseSexp(await imapFetchStructure(new Imap(fake([bsWire])), 42)));
+  eq(bsParts.length, 3, "BODYSTRUCTURE avec littéraux : toutes les parts lues");
+  eq(bsParts[1].filename, "note {52}.pdf", "un texte {52} entre guillemets reste intact");
+  eq(bsParts[2].filename, attUtf8, "littéral {n} dans BODYSTRUCTURE résolu avec accents, parenthèses et guillemets");
 
   // Un envoi avec une pièce jointe de 9 Mo pèse ~12 Mo une fois encodé : sa
   // copie doit pouvoir partir dans Sent chez Apple (2026-11-15, le papier 2

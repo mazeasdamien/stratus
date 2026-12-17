@@ -102,8 +102,10 @@ export async function ensureBody(env, account, msg) {
   }
 
   // Two reasons to go back to Apple: there is nothing readable stored, or what
-  // is stored was defused under rules that have since changed.
-  const stale = !!stored && Number(stored.v || 1) < BODY_VERSION;
+  // is stored was defused under rules that have since changed. Version 5 only
+  // affects large messages read via BODYSTRUCTURE, so normal v4 bodies stay cached.
+  const v = Number(stored?.v || 1);
+  const stale = !!stored && (v < 4 || (v < BODY_VERSION && !!stored.tooLarge));
   if (stored && !stale && !bodyIsBlank(stored)) return stored;
 
   if (account && (stale || !stored?.refetched)) {
